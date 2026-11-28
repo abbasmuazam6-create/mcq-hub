@@ -10,8 +10,35 @@ import { pickerHTML, mountPicker } from "../picker.js";
 import {
   LETTERS, detectDoubleMCQ, isDoubleQuestion, parseMCQText, isReady,
 } from "../../core/mcq.js";
+import { mountGraphPicker } from "../../components/graph-picker.js";
+import { attachGraphToQuestion } from "../../core/graphs.js";
 
 const bust = (id) => { invalidateQuestions(id); clearCounts(); };
+
+function hasGraph(q) {
+  return Boolean(q?.chart || q?.graph_svg || q?.graph_url);
+}
+
+function graphPayload(q) {
+  if (!hasGraph(q)) {
+    return {
+      graphId: null,
+      graphUrl: "",
+      graphSvg: "",
+      chart: null,
+      graphAlt: "",
+      graphCaption: "",
+    };
+  }
+  return {
+    graphId: q.graph_id || null,
+    graphUrl: q.graph_url || "",
+    graphSvg: q.graph_svg || "",
+    chart: q.chart || null,
+    graphAlt: q.graph_alt || "",
+    graphCaption: q.graph_caption || "",
+  };
+}
 
 export function makeQuestionsConfig({ scopeId, scopeLevel }) {
   return {
@@ -41,7 +68,10 @@ export function makeQuestionsConfig({ scopeId, scopeLevel }) {
           return `
             <div class="space-y-1">
               <div class="font-medium text-slate-900 dark:text-white line-clamp-2">${esc(t.slice(0, 160)) + (t.length > 160 ? "…" : "")}</div>
-              ${isDoubleQuestion(r) ? `<span class="badge warn text-[10px]"><i class="fa-solid fa-clone mr-1"></i> Double / Statement MCQ</span>` : ""}
+              <div class="flex flex-wrap gap-1">
+                ${isDoubleQuestion(r) ? `<span class="badge warn text-[10px]"><i class="fa-solid fa-clone mr-1"></i> Double / Statement MCQ</span>` : ""}
+                ${hasGraph(r) ? `<span class="badge text-[10px]"><i class="fa-solid fa-chart-line mr-1"></i> Graph</span>` : ""}
+              </div>
             </div>`;
         },
       },
@@ -90,9 +120,14 @@ export async function openQuestionDialog(row, scope, dt) {
     text: "", options: ["", "", "", ""], correct: -1,
     explanation: "", difficulty: "medium", status: "active", isDouble: false,
   };
+  const draftQuestion = {
+    ...r,
+    options: [...(r.options || ["", "", "", ""])],
+  };
   const isEdit = Boolean(row?.id);
   const startDouble = isEdit ? isDoubleQuestion(r) : false;
   let manualDouble = r.doubleManual === true;
+  let graphOpen = hasGraph(draftQuestion);
 
   dlg.innerHTML = `
     <div class="p-4 sm:p-5">
@@ -155,6 +190,22 @@ export async function openQuestionDialog(row, scope, dt) {
           <input type="text" name="explanation" value="${esc(r.explanation || "")}" placeholder="Brief solution note..." class="${FIELD}">
         </div>
 
+        <!-- Optional Graph Section -->
+        <div class="rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50/60 dark:bg-white/[0.02] p-2.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-xs font-semibold text-slate-700 dark:text-slate-200">
+              Graph <span class="text-slate-400 font-normal">(optional)</span>
+              <span id="qGraphStatus" class="ml-1.5 text-[11px] font-medium text-cyan-600 dark:text-cyan-400">
+                ${hasGraph(draftQuestion) ? "• Attached" : ""}
+              </span>
+            </div>
+            <button type="button" id="btnToggleGraph" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-200 hover:bg-indigo-500 hover:text-white transition-colors">
+              ${graphOpen ? "Hide Graph" : hasGraph(draftQuestion) ? "Edit Graph" : "+ Add Graph"}
+            </button>
+          </div>
+          <div id="qGraphWrap" class="${graphOpen ? "" : "hidden"}"></div>
+        </div>
+
         <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200/80 dark:border-white/10">
           <button type="button" onclick="document.getElementById('dlg').close()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-all">Cancel</button>
           <button type="submit" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition-all active:scale-95">${isEdit ? "Update" : "Save & Next ⚡"}</button>
@@ -170,7 +221,19 @@ export async function openQuestionDialog(row, scope, dt) {
             Answer: <b>Ans: B</b>, <b>Answer: (B)</b>, <b>Correct answer: B</b> - or mark the option with <b>*</b> / <b>✓</b>.
             Optional <b>Exp:</b> line.
           </p>
-          <textarea id="batchText" rows="7" placeholder="1. Statement I: Mitochondria produce ATP.&#10;Statement II: Chloroplasts perform photolysis.&#10;A) Both I and II are correct&#10;B) Only I is correct&#10;C) Only II is correct&#10;D) Neither&#10;Ans: B&#10;&#10;2. Capital of Pakistan?&#10;A) Lahore&#10;B) Islamabad*&#10;C) Karachi&#10;D) Quetta" class="${FIELD} font-mono"></textarea>
+          <textarea id="batchText" rows="7" placeholder="1. Statement I: Mitochondria produce ATP.
+Statement II: Chloroplasts perform photolysis.
+A) Both I and II are correct
+B) Only I is correct
+C) Only II is correct
+D) Neither
+Ans: B
+
+2. Capital of Pakistan?
+A) Lahore
+B) Islamabad*
+C) Karachi
+D) Quetta" class="${FIELD} font-mono"></textarea>
         </div>
         <div class="grid grid-cols-2 gap-2.5">
           <div>
@@ -196,12 +259,42 @@ export async function openQuestionDialog(row, scope, dt) {
   const batchPane = dlg.querySelector("#batchPane");
   const tabSingle = dlg.querySelector("#tabSingle");
   const tabBatch = dlg.querySelector("#tabBatch");
+  const graphWrap = qForm.querySelector("#qGraphWrap");
+  const btnToggleGraph = qForm.querySelector("#btnToggleGraph");
+  const graphStatus = qForm.querySelector("#qGraphStatus");
+
+  const syncGraphUi = () => {
+    const attached = hasGraph(draftQuestion);
+    graphStatus.textContent = attached ? "• Attached" : "";
+    graphWrap.classList.toggle("hidden", !graphOpen);
+    btnToggleGraph.textContent = graphOpen ? "Hide Graph" : attached ? "Edit Graph" : "+ Add Graph";
+    if (graphOpen) {
+      sizeDialog(dlg, true);
+      mountGraphPicker(graphWrap, {
+        question: draftQuestion,
+        onChange: () => {
+          syncGraphUi();
+        },
+      });
+    } else if (batchPane.classList.contains("hidden")) {
+      sizeDialog(dlg, false);
+    }
+  };
+
+  btnToggleGraph.onclick = () => {
+    graphOpen = !graphOpen;
+    syncGraphUi();
+  };
+
+  if (graphOpen) {
+    syncGraphUi();
+  }
 
   if (tabSingle && tabBatch) {
     tabSingle.onclick = () => {
       tabSingle.className = TAB_ON; tabBatch.className = TAB_OFF;
       qForm.classList.remove("hidden"); batchPane.classList.add("hidden");
-      sizeDialog(dlg, false);
+      sizeDialog(dlg, graphOpen);
     };
     tabBatch.onclick = () => {
       tabBatch.className = TAB_ON; tabSingle.className = TAB_OFF;
@@ -241,6 +334,7 @@ export async function openQuestionDialog(row, scope, dt) {
       status: f.get("status"),
       isDouble: checked,
       doubleManual: checked !== auto,       // only "manual" when it disagrees with the detector
+      ...graphPayload(draftQuestion),
       updatedAt: Date.now(),
       reviewedAt: Date.now(),
     };
@@ -266,6 +360,10 @@ export async function openQuestionDialog(row, scope, dt) {
         toast("Saved! Ready for next ⚡", "ok");
         qForm.reset();
         manualDouble = false;
+        attachGraphToQuestion(draftQuestion, null);
+        graphOpen = false;
+        graphWrap.innerHTML = "";
+        syncGraphUi();
         qForm.elements.text.focus();
       }
       bust(scope.scopeId);

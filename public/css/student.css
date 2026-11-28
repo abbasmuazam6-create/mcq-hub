@@ -81,10 +81,15 @@ button.chip{cursor:pointer;transition:all .18s}button.chip:hover{border-color:va
 .hero-cta:hover{transform:translateY(-2px)}.hero-cta:active{transform:scale(.97)}
 .streak{display:inline-flex;align-items:center;gap:.4rem;padding:.45rem .85rem;border-radius:999px;background:linear-gradient(135deg,#f97316,#f43f5e);color:#fff;font-size:.82rem;font-weight:800}
 .fire{animation:flicker 1.4s ease-in-out infinite alternate}@keyframes flicker{to{transform:scale(1.18);opacity:.85}}
-.stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:.7rem;margin-bottom:1rem}
-.stat{position:relative;overflow:hidden;padding:1rem 1.1rem;background:var(--card);border:1px solid var(--line);border-radius:1.1rem;box-shadow:var(--sh)}
-.stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
-.stat b{display:block;font-size:1.7rem;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}.stat span{font-size:.78rem;font-weight:600;color:var(--muted)}
+.stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-bottom:1.25rem}
+.stat{position:relative;overflow:hidden;padding:1.25rem 1.2rem 1.2rem 1.4rem;background:var(--card);border:1px solid var(--line);border-radius:1.25rem;box-shadow:0 10px 30px -10px rgba(0,0,0,.08),inset 0 1px 0 0 rgba(255,255,255,.15);transition:transform .2s cubic-bezier(.16,1,.3,1),box-shadow .2s ease,border-color .2s ease}
+.stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--c);border-radius:4px 0 0 4px;z-index:2}
+.stat b{display:block;font-size:1.9rem;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--ink)}
+.stat span{font-size:.78rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-top:.3rem;display:block}
+.dark .stat,html.dark .stat{background:rgba(15,23,42,.88);border:1px solid rgba(99,102,241,.28);box-shadow:0 15px 35px -10px rgba(0,0,0,.6),inset 0 1px 0 0 rgba(255,255,255,.08)}
+.dark .stat b,html.dark .stat b{color:#f8fafc!important}
+.dark .stat span,html.dark .stat span{color:#94a3b8!important}
+.stat:hover{transform:translateY(-3px);border-color:var(--c,var(--brand));box-shadow:0 18px 40px -10px rgba(0,0,0,.18)}
 .action-list{display:grid;gap:.7rem;margin-bottom:1.2rem}
 .action-card,.board-card,.bcard{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);cursor:pointer;color:var(--ink);transition:transform .25s var(--ease),box-shadow .25s,border-color .25s}
 .action-card:hover,.board-card:hover{transform:translateY(-3px);border-color:var(--brand)}
@@ -163,7 +168,6 @@ button.icon.on{color:#f59e0b;transform:scale(1.2)}
 .h-body{flex:1;min-width:0}.h-body b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.h-body small{color:var(--muted)}
 
 @media(max-width:520px){.stat-row{gap:.4rem}.stat{padding:.7rem}.stat b{font-size:1.35rem}.bhead-t h1{font-size:1.35rem}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
 
 /* ---------- guided path stepper ---------- */
 .steps{display:flex;gap:.4rem;margin:0 0 1rem;padding:0;list-style:none;overflow-x:auto;scrollbar-width:none}
@@ -208,6 +212,7 @@ button.icon.on{color:#f59e0b;transform:scale(1.2)}
 @keyframes rise{from{transform:scaleY(0)}}
 .soon{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:.8rem}
 .soon div{padding:1.1rem;border:2px dashed var(--line);border-radius:var(--r);color:var(--muted);text-align:center;font-size:.88rem;font-weight:600}
+
 /* --- Modern Glowing Score Pod --- */
 .modern-score-pod {
   position: relative;
@@ -299,6 +304,7 @@ button.icon.on{color:#f59e0b;transform:scale(1.2)}
   width: 36px;
   height: 36px;
 }
+
 /* ==================== 3D BUTTONS ==================== */
 .btn {
   border-radius: 0.95rem;
@@ -330,85 +336,6 @@ button.icon.on{color:#f59e0b;transform:scale(1.2)}
   box-shadow: 0 1px 0 0 var(--brand), 0 2px 6px -2px rgba(0, 0, 0, 0.1);
 }
 
-
-/* ==================== HIGH-VISIBILITY KPI / STAT CARDS ==================== */
-.stat-row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1rem;
-  margin-bottom: 1.25rem;
-}
-.stat-row.four {
-  grid-template-columns: repeat(4, 1fr);
-}
-
-.stat {
-  position: relative;
-  overflow: hidden;
-  padding: 1.25rem 1.2rem 1.2rem 1.4rem;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 1.25rem;
-  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.08), inset 0 1px 0 0 rgba(255, 255, 255, 0.15);
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
-}
-
-/* Light & Dark Mode Contrast Enhancements */
-.dark .stat {
-  background: rgba(15, 23, 42, 0.88);
-  border: 1px solid rgba(99, 102, 241, 0.28);
-  box-shadow: 0 15px 35px -10px rgba(0, 0, 0, 0.6), inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
-}
-
-.stat:hover {
-  transform: translateY(-3px);
-  border-color: var(--c, var(--brand));
-  box-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.18);
-}
-
-.stat::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 5px;
-  background: var(--c);
-  border-radius: 4px 0 0 4px;
-}
-
-.stat b {
-  display: block;
-  font-size: 1.9rem;
-  font-weight: 800;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-}
-
-.dark .stat b {
-  color: #f8fafc !important;
-}
-
-.stat span {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  margin-top: 0.3rem;
-  display: block;
-}
-
-.dark .stat span {
-  color: #94a3b8 !important;
-}
-
-@media (max-width: 700px) {
-  .stat-row.four {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
 /* --- Flat Moving Animated Welcome Banner --- */
 @keyframes bannerGradientShift {
   0% { background-position: 0% 50%; }
@@ -429,7 +356,8 @@ button.icon.on{color:#f59e0b;transform:scale(1.2)}
   50% { border-color: rgba(6, 182, 212, 0.5); box-shadow: 0 14px 35px -10px rgba(0, 0, 0, 0.18), 0 0 22px 0px rgba(6, 182, 212, 0.3); }
 }
 
-.dark .card-3d {
+.dark .card-3d,
+html.dark .card-3d {
   animation: borderGlowPulse 6s ease-in-out infinite;
 }
 
@@ -460,4 +388,493 @@ button.icon.on{color:#f59e0b;transform:scale(1.2)}
 .btn-3d:active {
   transform: translateY(1px);
   box-shadow: 0 2px 0 0 rgba(79, 70, 229, 0.7), 0 4px 10px -2px rgba(0, 0, 0, 0.2);
+}
+
+/* ==================== RUNNING COLOR WAVE ON KPI / STAT CARDS ==================== */
+@keyframes studentRunningBorderWave {
+  0%   { background-position: 0 0, 0% 50%; }
+  100% { background-position: 0 0, 300% 50%; }
+}
+
+@keyframes studentRunningInnerWave {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 300% 50%; }
+}
+
+.stat,
+.kpi-card {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border: 2px solid transparent !important;
+  background-color: var(--card);
+  background-image:
+    linear-gradient(var(--card), var(--card)),
+    linear-gradient(110deg, #6366f1, #22d3ee, #a78bfa, #f472b6, #34d399, #6366f1);
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
+  background-size: 100% 100%, 300% 100%;
+  background-position: 0 0, 0% 50%;
+  animation:
+    fadeUp .45s var(--ease) backwards,
+    studentRunningBorderWave 4.5s linear infinite;
+}
+
+html.dark .stat,
+html.dark .kpi-card,
+.dark .stat,
+.dark .kpi-card {
+  background-color: rgba(15, 23, 42, 0.92);
+  background-image:
+    linear-gradient(rgba(15, 23, 42, 0.92), rgba(15, 23, 42, 0.92)),
+    linear-gradient(110deg, #7c8cff, #22d3ee, #a78bfa, #f472b6, #34d399, #7c8cff);
+  box-shadow: 0 14px 32px -10px rgba(2, 6, 23, 0.8), 0 0 20px -6px rgba(34, 211, 238, 0.25);
+}
+
+/* Stagger wave phase across adjacent KPI / stat cards */
+.stat:nth-child(2), .kpi-card:nth-child(2) { animation-delay: 55ms, -0.75s; }
+.stat:nth-child(3), .kpi-card:nth-child(3) { animation-delay: 110ms, -1.5s; }
+.stat:nth-child(4), .kpi-card:nth-child(4) { animation-delay: 165ms, -2.25s; }
+.stat:nth-child(5), .kpi-card:nth-child(5) { animation-delay: 220ms, -3s; }
+.stat:nth-child(6), .kpi-card:nth-child(6) { animation-delay: 275ms, -3.75s; }
+
+/* Inner running color wave sweeping across the card */
+.stat::after,
+.kpi-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.2;
+  background: linear-gradient(
+    110deg,
+    rgba(99, 102, 241, 0.45) 0%,
+    rgba(34, 211, 238, 0.48) 25%,
+    rgba(167, 139, 250, 0.45) 50%,
+    rgba(244, 114, 182, 0.45) 75%,
+    rgba(52, 211, 153, 0.42) 100%
+  );
+  background-size: 300% 100%;
+  animation: studentRunningInnerWave 4.5s linear infinite;
+  transition: opacity 0.25s ease;
+}
+
+.stat:hover::after,
+.kpi-card:hover::after {
+  opacity: 0.36;
+}
+
+.stat > *,
+.kpi-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
+/* ==================== DEEP DARK + JEWEL-TONED COLOR WAVE ==================== */
+@keyframes darkJewelBorderRun {
+  0%   { background-position: 0 0, 0% 50%; }
+  100% { background-position: 0 0, 300% 50%; }
+}
+
+@keyframes darkJewelWashDrift {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* Keep a true dark base, but weave vivid color waves across borders & surfaces */
+html.dark .card,
+.dark .card,
+html.dark .card-3d,
+.dark .card-3d,
+html.dark .panel,
+.dark .panel,
+html.dark .board-card,
+.dark .board-card,
+html.dark .bcard,
+.dark .bcard,
+html.dark .action-card,
+.dark .action-card,
+html.dark .cgroup,
+.dark .cgroup,
+html.dark .h-item,
+.dark .h-item {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background-color: #090e1c;
+  background-image:
+    linear-gradient(150deg, #090e1c 0%, #0d1326 65%, #090d1a 100%);
+  border: 1.5px solid transparent;
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
+  background-size: 100% 100%, 300% 100%;
+  background-position: 0 0, 0% 50%;
+  box-shadow:
+    0 14px 32px -12px rgba(0, 0, 0, 0.88),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* Running multi-color border on dark cards */
+html.dark .card,
+.dark .card,
+html.dark .card-3d,
+.dark .card-3d,
+html.dark .panel,
+.dark .panel,
+html.dark .board-card,
+.dark .board-card,
+html.dark .bcard,
+.dark .bcard,
+html.dark .action-card,
+.dark .action-card {
+  background-image:
+    linear-gradient(150deg, #090e1c 0%, #0d1326 65%, #090d1a 100%),
+    linear-gradient(110deg, #4f46e5, #06b6d4, #a855f7, #ec4899, #10b981, #4f46e5);
+  animation: darkJewelBorderRun 6s linear infinite;
+}
+
+/* Stagger border color wave across sibling cards */
+html.dark .card:nth-child(2), .dark .card:nth-child(2),
+html.dark .bcard:nth-child(2), .dark .bcard:nth-child(2),
+html.dark .board-card:nth-child(2), .dark .board-card:nth-child(2),
+html.dark .action-card:nth-child(2), .dark .action-card:nth-child(2) {
+  animation-delay: -1s;
+}
+
+html.dark .card:nth-child(3), .dark .card:nth-child(3),
+html.dark .bcard:nth-child(3), .dark .bcard:nth-child(3),
+html.dark .board-card:nth-child(3), .dark .board-card:nth-child(3),
+html.dark .action-card:nth-child(3), .dark .action-card:nth-child(3) {
+  animation-delay: -2s;
+}
+
+html.dark .card:nth-child(4), .dark .card:nth-child(4),
+html.dark .bcard:nth-child(4), .dark .bcard:nth-child(4),
+html.dark .board-card:nth-child(4), .dark .board-card:nth-child(4),
+html.dark .action-card:nth-child(4), .dark .action-card:nth-child(4) {
+  animation-delay: -3s;
+}
+
+/* Rich saturated color stream inside dark cards while staying dark */
+html.dark .card::before,
+.dark .card::before,
+html.dark .card-3d::before,
+.dark .card-3d::before,
+html.dark .panel::before,
+.dark .panel::before,
+html.dark .board-card::before,
+.dark .board-card::before,
+html.dark .bcard::before,
+.dark .bcard::before,
+html.dark .action-card::before,
+.dark .action-card::before,
+html.dark .h-item::before,
+.dark .h-item::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.28;
+  background: linear-gradient(
+    115deg,
+    #312e81 0%,
+    #0e7490 22%,
+    #581c87 46%,
+    #831843 70%,
+    #065f46 88%,
+    #312e81 100%
+  );
+  background-size: 280% 100%;
+  mix-blend-mode: screen;
+  animation: darkJewelWashDrift 9s ease-in-out infinite;
+  transition: opacity 0.25s ease;
+}
+
+/* Variant color moods across cards */
+html.dark .card:nth-child(4n + 2)::before,
+.dark .card:nth-child(4n + 2)::before,
+html.dark .bcard:nth-child(4n + 2)::before,
+.dark .bcard:nth-child(4n + 2)::before,
+html.dark .board-card:nth-child(4n + 2)::before,
+.dark .board-card:nth-child(4n + 2)::before {
+  background: linear-gradient(115deg, #0c4a6e 0%, #4338ca 35%, #0f766e 70%, #0c4a6e 100%);
+  background-size: 280% 100%;
+}
+
+html.dark .card:nth-child(4n + 3)::before,
+.dark .card:nth-child(4n + 3)::before,
+html.dark .bcard:nth-child(4n + 3)::before,
+.dark .bcard:nth-child(4n + 3)::before,
+html.dark .board-card:nth-child(4n + 3)::before,
+.dark .board-card:nth-child(4n + 3)::before {
+  background: linear-gradient(115deg, #4c1d95 0%, #9d174d 40%, #3730a3 75%, #4c1d95 100%);
+  background-size: 280% 100%;
+}
+
+html.dark .card:nth-child(4n + 4)::before,
+.dark .card:nth-child(4n + 4)::before,
+html.dark .bcard:nth-child(4n + 4)::before,
+.dark .bcard:nth-child(4n + 4)::before,
+html.dark .board-card:nth-child(4n + 4)::before,
+.dark .board-card:nth-child(4n + 4)::before {
+  background: linear-gradient(115deg, #881337 0%, #5b21b6 38%, #155e75 72%, #881337 100%);
+  background-size: 280% 100%;
+}
+
+html.dark .card:hover,
+.dark .card:hover,
+html.dark .card-3d:hover,
+.dark .card-3d:hover,
+html.dark .panel:hover,
+.dark .panel:hover,
+html.dark .board-card:hover,
+.dark .board-card:hover,
+html.dark .bcard:hover,
+.dark .bcard:hover,
+html.dark .action-card:hover,
+.dark .action-card:hover,
+html.dark .h-item:hover,
+.dark .h-item:hover {
+  transform: translateY(-4px);
+  box-shadow:
+    0 20px 42px -12px rgba(0, 0, 0, 0.92),
+    0 0 24px -5px rgba(34, 211, 238, 0.26);
+}
+
+html.dark .card:hover::before,
+.dark .card:hover::before,
+html.dark .board-card:hover::before,
+.dark .board-card:hover::before,
+html.dark .bcard:hover::before,
+.dark .bcard:hover::before,
+html.dark .action-card:hover::before,
+.dark .action-card:hover::before,
+html.dark .h-item:hover::before,
+.dark .h-item:hover::before {
+  opacity: 0.44;
+}
+
+html.dark .card > *,
+.dark .card > *,
+html.dark .card-3d > *,
+.dark .card-3d > *,
+html.dark .panel > *,
+.dark .panel > *,
+html.dark .board-card > *,
+.dark .board-card > *,
+html.dark .bcard > *,
+.dark .bcard > *,
+html.dark .action-card > *,
+.dark .action-card > *,
+html.dark .cgroup > *,
+.dark .cgroup > *,
+html.dark .h-item > *,
+.dark .h-item > * {
+  position: relative;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.dark .card,
+  .dark .card,
+  html.dark .card::before,
+  .dark .card::before,
+  html.dark .bcard,
+  .dark .bcard,
+  html.dark .bcard::before,
+  .dark .bcard::before,
+  html.dark .board-card,
+  .dark .board-card,
+  html.dark .board-card::before,
+  .dark .board-card::before {
+    animation: none !important;
+  }
+}
+/* ==================== PAGE BACKGROUND (LIGHT & COLORFUL DARK MODE) ==================== */
+@keyframes pageBgAuraDrift {
+  0%   { background-position: 0% 0%, 100% 0%, 50% 100%; }
+  50%  { background-position: 35% 15%, 65% 25%, 50% 80%; }
+  100% { background-position: 0% 0%, 100% 0%, 50% 100%; }
+}
+
+/* Soft tinted canvas in light mode so cards and running borders pop */
+body {
+  background-color: #f3f5fc;
+  background-image:
+    radial-gradient(900px circle at 10% -5%, rgba(99, 102, 241, 0.09), transparent 55%),
+    radial-gradient(850px circle at 92% 5%, rgba(6, 182, 212, 0.08), transparent 55%),
+    radial-gradient(950px circle at 50% 100%, rgba(168, 85, 247, 0.07), transparent 60%);
+  background-attachment: fixed;
+}
+
+/* Deep dark backdrop with subtle moving jewel-toned ambient glow in dark mode */
+html.dark body,
+.dark body {
+  background-color: #050811;
+  background-image:
+    radial-gradient(950px circle at 12% 8%, rgba(79, 70, 229, 0.2), transparent 56%),
+    radial-gradient(900px circle at 88% 14%, rgba(6, 182, 212, 0.16), transparent 55%),
+    radial-gradient(1000px circle at 52% 95%, rgba(192, 38, 211, 0.14), transparent 60%);
+  background-size: 140% 140%, 140% 140%, 140% 140%;
+  background-attachment: fixed;
+  animation: pageBgAuraDrift 18s ease-in-out infinite;
+}
+
+/* Keep sticky/floating shells readable over the fixed background */
+.side,
+.mtop,
+.tabbar,
+.dock {
+  background-color: color-mix(in srgb, var(--card) 92%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.dark body,
+  .dark body {
+    animation: none !important;
+  }
+}
+/* ==================== MCQ GRAPH AUTHOR & PICKER ==================== */
+.gp {
+  padding: 1rem;
+  margin: 0.9rem 0;
+  display: grid;
+  gap: 0.9rem;
+}
+
+.gp-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.gp-top h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.gp-tabs,
+.gp-btn-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.gp-filters {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.6rem;
+}
+
+.gp-list {
+  display: grid;
+  gap: 0.5rem;
+  max-height: 15rem;
+  overflow-y: auto;
+}
+
+.gp-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.7rem;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.gp-item.selected {
+  border-color: #22d3ee;
+}
+
+.gp-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.35rem;
+  background: rgba(99, 102, 241, 0.22);
+}
+
+.gp-form {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.gp-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.65rem;
+}
+
+.gp-form label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.84rem;
+}
+
+.gp-form input,
+.gp-form select,
+.gp-form textarea,
+.gp-filters input,
+.gp-filters select {
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.55rem;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+}
+
+.gp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.gp-check {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+}
+
+.gp-preview {
+  border-top: 1px solid var(--line);
+  padding-top: 0.75rem;
+}
+
+.gp-canvas-wrap {
+  position: relative;
+  height: 14rem;
+}
+
+.gp-img,
+.gp-svg :is(svg) {
+  display: block;
+  max-width: 100%;
+  max-height: 16rem;
+  margin: 0 auto;
+  border-radius: 0.6rem;
+}
+
+.gp-cap {
+  margin-top: 0.45rem;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.btn-sm {
+  padding: 0.4rem 0.75rem;
+  font-size: 0.82rem;
 }
