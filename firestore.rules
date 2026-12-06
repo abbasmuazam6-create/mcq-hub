@@ -164,7 +164,7 @@ service cloud.firestore {
       allow write: if isStaff();
     }
 
-    // Study materials (notes / PDFs / links) shown on the web app's chapter page
+    // Study materials (notes / PDFs / links) shown on the chapter page
     match /materials/{id} {
       allow read: if isActive();
       allow write: if isStaff();
@@ -172,7 +172,8 @@ service cloud.firestore {
 
     // Exam syllabi ("Exam Prep" tests): staff define them, students read the active ones.
     match /examSyllabi/{id} {
-      allow read: if isActive() && (resource.data.status == 'active' || isStaff());
+      allow read: if isActive() &&
+        (resource.data.status == 'active' || isStaff());
       allow write: if isStaff();
     }
 
