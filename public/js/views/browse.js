@@ -2,17 +2,17 @@
 // board → class → subject → chapter → topic → quiz
 import { esc } from "../core/dom.js";
 import { getSyllabus, kidsOf, getNode } from "../core/store.js";
+import { qnHTML, hydrate } from "../core/qcount.js";
 
 const LEVELS = ["board", "class", "subject", "chapter", "topic"];
 const PAL = [["#6366f1", "#eef2ff", "🔬"], ["#0891b2", "#e0f2fe", "📖"], ["#a855f7", "#f3e8ff", "🧪"],
              ["#f97316", "#fff4e5", "🧮"], ["#0f9d58", "#e3f6ec", "🌍"], ["#e11d48", "#ffe4e6", "🎨"]];
 
-const qTotal = (n) => { const k = kidsOf(n.id); return k.length ? k.reduce((s, c) => s + qTotal(c), 0) : (n.qCount || 0); };
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 export default async function ({ arg } = {}) {
   await getSyllabus();
-  return { html: render(arg), mount: wire };
+  return { html: render(arg), mount: (root) => wire(root, arg) };
 }
 
 function render(id) {
@@ -25,7 +25,6 @@ function render(id) {
   const [fg, bg, emoji] = PAL[Math.max(0, sibs.findIndex((s) => s.id === node.id)) % PAL.length];
   const kids = kidsOf(node.id);
   const next = LEVELS[LEVELS.indexOf(node.level) + 1] || "topic";
-  const total = qTotal(node);
   const isChapter = node.level === "chapter";
   const parent = getNode(node.parentId);
 
@@ -37,10 +36,10 @@ function render(id) {
       <div class="bhead-t">
         <small>${esc(node.level || "")}</small>
         <h1>${esc(node.name)}</h1>
-        <div class="bhead-pills"><span>${plural(kids.length, next)}</span><span>${plural(total, "question")}</span></div>
+        <div class="bhead-pills"><span>${plural(kids.length, next)}</span><span>${qnHTML(node.id, "question")}</span></div>
       </div>
     </section>
-    ${isChapter ? modes(node, total) : ""}
+    ${isChapter ? modes(node) : ""}
     ${kids.length > 6 ? `<input class="bsearch" id="bq" type="search" placeholder="Search ${next}s…" aria-label="Search">` : ""}
     <h2 class="section-title">${isChapter ? "Practice by topic" : `Choose a ${next}`}</h2>
     <div class="bgrid" id="blist">${cards(kids, next)}</div>`;
@@ -58,14 +57,14 @@ function stepper(node) {
 
 const empty = (e, t) => `<div class="st-empty"><div class="big">${e}</div><p>${t}</p><a class="btn" href="#/home">Back to Home</a></div>`;
 
-function modes(ch, total) {
+function modes(ch) {
   const m = [
-    ["quiz", "🎯", "#0f9d58", "#e3f6ec", "PRACTICE", total ? `All ${total} questions` : "Questions from this chapter"],
+    ["quiz", "🎯", "#0f9d58", "#e3f6ec", "PRACTICE", `All ${qnHTML(ch.id, "n")} questions`],
     ["study", "📖", "#4338ca", "#eceafd", "STUDY", "Notes & materials"],
     ["videos", "🎬", "#d92d20", "#fdeceb", "WATCH", "Video lessons"],
-  ].filter(Boolean);
+  ];
   return `<div class="mode-row">${m.map(([k, ic, fg, bg, l, t], i) => `
-    <div class="action-card" style="--i:${i}" role="button" tabindex="0" data-mode="${k}" data-id="${ch.id}">
+    <div class="action-card" style="--i:${i}" role="button" tabindex="0" data-mode="${k}" data-id="${ch.id}" ${k === "quiz" ? `data-qn-gate="${ch.id}"` : ""}>
       <div class="ic" style="background:${bg};color:${fg}">${ic}</div>
       <div class="body"><div class="label">${l}</div><h3>${t}</h3></div><div class="go">→</div></div>`).join("")}</div>`;
 }
@@ -75,11 +74,13 @@ function cards(kids, next) {
   const isTopic = next === "topic";
   return kids.map((k, i) => {
     const [fg, bg, emoji] = PAL[i % PAL.length];
-    const q = qTotal(k), n = kidsOf(k.id).length;
+    const n = kidsOf(k.id).length;
     const ic = next === "chapter" ? `<span class="bcard-ic num">${i + 1}</span>` : isTopic ? `<span class="bcard-ic" style="--bg:${bg}">▶</span>` : `<span class="bcard-ic">${emoji}</span>`;
-    const meta = isTopic ? (q ? `${q} questions` : "Practice") : `${plural(n, LEVELS[LEVELS.indexOf(next) + 1] || "topic")} · ${q} Q`;
+    const meta = isTopic
+      ? qnHTML(k.id, "question")
+      : `${plural(n, LEVELS[LEVELS.indexOf(next) + 1] || "topic")} · ${qnHTML(k.id, "q")}`;
     const tag = isTopic ? "button" : "a";
-    return `<${tag} class="bcard" ${isTopic ? `data-quiz="${k.id}"` : `href="#/browse/${k.id}"`}
+    return `<${tag} class="bcard" ${isTopic ? `data-quiz="${k.id}" data-qn-gate="${k.id}"` : `href="#/browse/${k.id}"`}
       data-name="${esc(k.name.toLowerCase())}" style="--i:${Math.min(i, 12)};--fg:${fg};--bg:${bg}">
       ${ic}<span class="bcard-n">${esc(k.name)}</span><span class="bcard-m">${meta}</span>
       <span class="bcard-arrow">${isTopic ? "Start" : "→"}</span></${tag}>`;
@@ -90,13 +91,17 @@ function remember(id) {
   try { const s = JSON.parse(localStorage.getItem("sel") || "{}"); s.lastTopic = id; localStorage.setItem("sel", JSON.stringify(s)); } catch {}
 }
 
-function wire(root) {
+function wire(root, id) {
+  // Live counts for the page header + every card (cached numbers paint instantly, fresh ones follow)
+  const node = id ? getNode(id) : null;
+  if (node && node.level !== "topic") hydrate(root, [node, ...kidsOf(node.id)]);
+
   const act = (e) => {
     const mode = e.target.closest("[data-mode]");
     if (mode) {
-      const { mode: m, id } = mode.dataset;
-      remember(id);
-      location.hash = m === "quiz" ? `#/quiz?topic=${id}` : `#/chapter/${id}`;
+      const { mode: m, id: mid } = mode.dataset;
+      remember(mid);
+      location.hash = m === "quiz" ? `#/quiz?topic=${mid}` : `#/chapter/${mid}`;
       return;
     }
     const quiz = e.target.closest("[data-quiz]");

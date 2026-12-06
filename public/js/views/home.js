@@ -3,6 +3,7 @@ import { db, collection, getDocs, query, where } from "../core/firebase.js";
 import { esc, fmtDate } from "../core/dom.js";
 import { getSyllabus, kidsOf, getNode } from "../core/store.js";
 import { getWeakTopics, getLeaderboard } from "../core/stats.js";
+import { qnHTML, hydrate } from "../core/qcount.js";
 
 const GOAL = 20;
 const DAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
@@ -231,10 +232,9 @@ const stat = (n, label, c, i, suf = "") => `
     <div class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wide mt-1">${label}</div>
   </div>`;
 
-function boardCard(board, i) {
+function boardCard(board) {
   const classes = kidsOf(board.id);
   const chapters = classes.flatMap((c) => kidsOf(c.id)).flatMap((s) => kidsOf(s.id));
-  const q = chapters.reduce((s, ch) => s + kidsOf(ch.id).reduce((x, t) => x + (t.qCount || 0), 0), 0);
   
   const iconMarkup = board.logoUrl
     ? `<img src="${esc(board.logoUrl)}" alt="${esc(board.name)} logo" class="w-12 h-12 object-contain rounded-xl bg-slate-100 dark:bg-slate-800 p-1.5 border border-indigo-500/25 shadow-sm" />`
@@ -244,7 +244,7 @@ function boardCard(board, i) {
     <a class="card-3d rounded-3xl p-6 flex flex-col justify-between hover:-translate-y-1 transition-transform duration-300 bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-indigo-500/30 text-slate-900 dark:text-slate-100" href="#/browse/${board.id}">
       <div class="flex items-center justify-between mb-4">
         ${iconMarkup}
-        <span class="text-xs font-semibold px-3 py-1 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 shadow-sm">${q} Qs</span>
+        <span class="text-xs font-semibold px-3 py-1 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 shadow-sm">${qnHTML(board.id, "qs")}</span>
       </div>
       <div>
         <div class="font-display font-bold text-xl mb-1">${esc(board.name)}</div>
@@ -255,6 +255,7 @@ function boardCard(board, i) {
 
 function wire(root) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  hydrate(root, kidsOf(null));        // live question count on every board card
   root.querySelectorAll("[data-count]").forEach((el) => {
     const end = +el.dataset.count || 0, suf = el.dataset.suf || "", t0 = performance.now();
     if (!end || reduce) { el.textContent = end + suf; return; }
