@@ -1,5 +1,18 @@
-// js/core/graphs.js — reusable graph library + MCQ attachment helpers
+// js/core/graphs.js — graph schema, sanitizers and the reusable graph library
+//
+// A question stores ONE map field:
+//   question.graph = { id, kind: "chart"|"svg"|"url", url, svg, chart, alt, caption }
+//   - chart is a JSON *string* (Firestore rejects nested arrays / odd shapes, a string always saves)
+//   - svg is stored already sanitized
+// Older / experimental flat fields (graph_url, graphSvg, chart object, ...) are still READ,
+// and are removed the next time the question is saved (see LEGACY_GRAPH_KEYS).
+
 const STORAGE_KEY = "mcq_hub_graph_library_v1";
+
+export const LEGACY_GRAPH_KEYS = [
+  "graph_id", "graph_url", "graph_svg", "graph_alt", "graph_caption",
+  "graphId", "graphUrl", "graphSvg", "graphAlt", "graphCaption", "chart",
+];
 
 const DEFAULT_GRAPHS = [
   {
@@ -14,20 +27,15 @@ const DEFAULT_GRAPHS = [
       type: "line",
       data: {
         labels: ["0s", "1s", "2s", "3s", "4s"],
-        datasets: [
-          {
-            label: "Velocity (m/s)",
-            data: [0, 5, 10, 15, 20],
-            borderColor: "#22d3ee",
-            backgroundColor: "rgba(34, 211, 238, 0.2)",
-            tension: 0.2,
-          },
-        ],
+        datasets: [{
+          label: "Velocity (m/s)",
+          data: [0, 5, 10, 15, 20],
+          borderColor: "#22d3ee",
+          backgroundColor: "rgba(34, 211, 238, 0.2)",
+          tension: 0.2,
+        }],
       },
-      options: {
-        plugins: { legend: { display: true } },
-        scales: { y: { beginAtZero: true } },
-      },
+      options: { plugins: { legend: { display: true } }, scales: { y: { beginAtZero: true } } },
     },
   },
   {
@@ -48,6 +56,110 @@ const DEFAULT_GRAPHS = [
   },
 ];
 
+/* ---------------- safety helpers ---------------- */
+export function safeHttpUrl(u) {
+  try {
+    const x = new URL(String(u || "").trim());
+    return x.protocol === "https:" || x.protocol === "http:" ? x.href : "";
+  } catch { return ""; }
+}
+
+const BAD_TAGS = new Set([
+  "script", "foreignobject", "iframe", "object", "embed", "audio", "video",
+  "link", "meta", "style", "animate", "set", "animatetransform", "animatemotion",
+]);
+
+// Students render this markup, so it is cleaned: no scripts, no event handlers,
+// no external references. Returns "" when the markup is not a valid <svg>.
+export function sanitizeSvg(markup) {
+  const src = String(markup || "").trim();
+  if (!src) return "";
+  let doc;
+  try { doc = new DOMParser().parseFromString(src, "image/svg+xml"); } catch { return ""; }
+  const root = doc.documentElement;
+  if (!root || root.nodeName.toLowerCase() !== "svg" || doc.querySelector("parsererror")) return "";
+
+  const walk = (el) => {
+    for (const child of [...el.children]) {
+      if (BAD_TAGS.has(child.localName.toLowerCase())) { child.remove(); continue; }
+      walk(child);
+    }
+    for (const attr of [...el.attributes]) {
+      const name = attr.name.toLowerCase();
+      const val = attr.value.trim().toLowerCase();
+      if (name.startsWith("on")) el.removeAttribute(attr.name);
+      else if ((name === "href" || name === "xlink:href") && !val.startsWith("#")) el.removeAttribute(attr.name);
+      else if (name === "style" && /url\(|expression|javascript:/i.test(val)) el.removeAttribute(attr.name);
+    }
+  };
+  walk(root);
+  if (!root.getAttribute("viewBox") && root.getAttribute("width") && root.getAttribute("height")) {
+    root.setAttribute("viewBox", `0 0 ${parseFloat(root.getAttribute("width"))} ${parseFloat(root.getAttribute("height"))}`);
+  }
+  root.setAttribute("width", "100%");
+  root.removeAttribute("height");
+  return new XMLSerializer().serializeToString(root);
+}
+
+/* ---------------- schema ---------------- */
+// Accepts the new map, the snake_case library shape, or the camelCase fields that were
+// saved by the first experiment. Always returns the new shape (or null).
+export function normalizeGraph(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const url = raw.url ?? raw.graph_url ?? raw.graphUrl ?? "";
+  const svg = raw.svg ?? raw.graph_svg ?? raw.graphSvg ?? "";
+  let chart = raw.chart ?? "";
+  if (chart && typeof chart === "object") chart = JSON.stringify(chart);
+  chart = String(chart || "");
+
+  const has = { chart: !!chart, svg: !!String(svg).trim(), url: !!String(url).trim() };
+  let kind = raw.kind;
+  if (!has[kind]) kind = has.chart ? "chart" : has.svg ? "svg" : has.url ? "url" : "";
+  if (!kind) return null;
+
+  return {
+    id: String(raw.id ?? raw.graph_id ?? raw.graphId ?? ""),
+    kind,
+    url: kind === "url" ? String(url).trim() : "",
+    svg: kind === "svg" ? String(svg) : "",
+    chart: kind === "chart" ? chart : "",
+    alt: String(raw.alt ?? raw.graph_alt ?? raw.graphAlt ?? raw.title ?? ""),
+    caption: String(raw.caption ?? raw.graph_caption ?? raw.graphCaption ?? ""),
+  };
+}
+
+export function getQuestionGraph(q) {
+  if (!q) return null;
+  return normalizeGraph(q.graph) || normalizeGraph({
+    id: q.graph_id ?? q.graphId,
+    url: q.graph_url ?? q.graphUrl,
+    svg: q.graph_svg ?? q.graphSvg,
+    chart: q.chart,
+    alt: q.graph_alt ?? q.graphAlt,
+    caption: q.graph_caption ?? q.graphCaption,
+  });
+}
+
+export const hasGraph = (q) => Boolean(getQuestionGraph(q));
+
+export function chartSpec(g) {
+  if (!g || g.kind !== "chart" || !g.chart) return null;
+  try {
+    const spec = JSON.parse(g.chart);
+    return spec && typeof spec === "object" && spec.data ? spec : null;
+  } catch { return null; }
+}
+
+// Attach (or, with null, remove) a graph on an in-memory question object.
+export function attachGraphToQuestion(question, graph) {
+  LEGACY_GRAPH_KEYS.forEach((k) => { delete question[k]; });
+  delete question.graph;
+  const g = normalizeGraph(graph);
+  if (g) question.graph = g;
+  return question;
+}
+
+/* ---------------- reusable library (this browser) ---------------- */
 export function loadGraphLibrary() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -71,10 +183,7 @@ export function saveGraphToLibrary(graph) {
     kind: graph.kind || "chart",
     tags: Array.isArray(graph.tags)
       ? graph.tags
-      : String(graph.tags || "")
-          .split(",")
-          .map((t) => t.trim().toLowerCase())
-          .filter(Boolean),
+      : String(graph.tags || "").split(",").map((t) => t.trim().toLowerCase()).filter(Boolean),
     graph_alt: (graph.graph_alt || graph.title || "MCQ graph").trim(),
     graph_caption: (graph.graph_caption || "").trim(),
     graph_url: (graph.graph_url || "").trim(),
@@ -82,31 +191,7 @@ export function saveGraphToLibrary(graph) {
     chart: graph.chart || null,
   };
   const idx = list.findIndex((item) => item.id === entry.id);
-  if (idx >= 0) list[idx] = entry;
-  else list.unshift(entry);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  if (idx >= 0) list[idx] = entry; else list.unshift(entry);
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); } catch { /* quota */ }
   return entry;
-}
-
-/**
- * Copies the selected or newly created graph fields onto an MCQ question object.
- */
-export function attachGraphToQuestion(question, graph) {
-  if (!graph) {
-    delete question.graph_id;
-    delete question.graph_url;
-    delete question.graph_svg;
-    delete question.chart;
-    delete question.graph_alt;
-    delete question.graph_caption;
-    return question;
-  }
-
-  question.graph_id = graph.id;
-  question.graph_alt = graph.graph_alt || graph.title || "Question graph";
-  question.graph_caption = graph.graph_caption || "";
-  question.graph_url = graph.kind === "url" ? graph.graph_url : "";
-  question.graph_svg = graph.kind === "svg" ? graph.graph_svg : "";
-  question.chart = graph.kind === "chart" ? graph.chart : null;
-  return question;
 }

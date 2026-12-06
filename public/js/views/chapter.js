@@ -1,9 +1,9 @@
 // js/views/chapter.js — chapter hub: Practice / Study / Videos (cards, no dropdowns)
 import { esc, openDialog, closeDialog, toast } from "../core/dom.js";
 import { getSyllabus, getNode, kidsOf, getMaterialsByNode, getVideosByNode } from "../core/store.js";
+import { qnHTML, hydrate } from "../core/qcount.js";
 
 let tab = "practice", lastId = null;
-const qTotal = (n) => { const k = kidsOf(n.id); return k.length ? k.reduce((s, c) => s + qTotal(c), 0) : (n.qCount || 0); };
 const ytId = (u = "") => (u.match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/) || [])[1];
 
 export default async function ({ arg } = {}) {
@@ -13,26 +13,26 @@ export default async function ({ arg } = {}) {
   if (lastId !== arg) { tab = "practice"; lastId = arg; }
   const qp = new URLSearchParams(location.hash.split("?")[1] || "").get("tab");
   if (["practice", "study", "videos"].includes(qp)) tab = qp;
-  const parent = getNode(node.parentId), total = qTotal(node), n = kidsOf(node.id).length;
+  const parent = getNode(node.parentId), n = kidsOf(node.id).length;
   const html = `
     <button class="back" data-go="${parent ? parent.id : ""}">← ${parent ? esc(parent.name) : "Home"}</button>
     <section class="bhead" style="--fg:#6366f1">
       <div class="bhead-ic">📘</div>
       <div class="bhead-t"><small>${esc(node.level || "chapter")}</small><h1>${esc(node.name)}</h1>
-        <div class="bhead-pills"><span>${n} topic${n === 1 ? "" : "s"}</span><span>${total} questions</span></div></div>
+        <div class="bhead-pills"><span>${n} topic${n === 1 ? "" : "s"}</span><span>${qnHTML(node.id, "question")}</span></div></div>
     </section>
     <div class="tabs" id="tabs">
       ${[["practice", "🎯 Practice"], ["study", "📖 Study"], ["videos", "🎬 Videos"]].map(([k, l]) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}">${l}</button>`).join("")}
     </div>
     <div id="body"></div>`;
-  return { html, mount: (root) => wire(root, node, total) };
+  return { html, mount: (root) => wire(root, node) };
 }
 
 function remember(id) {
   try { const s = JSON.parse(localStorage.getItem("sel") || "{}"); s.lastTopic = id; localStorage.setItem("sel", JSON.stringify(s)); } catch {}
 }
 
-function wire(root, node, total) {
+function wire(root, node) {
   const body = root.querySelector("#body");
   const skel = `<div class="sk sk-line"></div><div class="sk sk-line"></div>`;
   const empty = (e, t) => `<div class="st-empty"><div class="big">${e}</div>${t}</div>`;
@@ -41,11 +41,13 @@ function wire(root, node, total) {
   async function draw() {
     if (tab === "practice") {
       const kids = kidsOf(node.id);
-      body.innerHTML = `<div class="stagger">${true ? `<div class="action-card" role="button" tabindex="0" data-quiz="${node.id}" style="margin-bottom:1.1rem">
-        <div class="ic" style="background:#e3f6ec;color:#0f9d58">🎯</div><div class="body"><div class="label">WHOLE ${esc((node.level || "chapter").toUpperCase())}</div><h3>${total ? `Practice all ${total} questions` : "Practice mixed questions"}</h3></div><div class="go">Start →</div></div>` : ""}</div>
+      body.innerHTML = `<div class="stagger"><div class="action-card" role="button" tabindex="0" data-quiz="${node.id}" data-qn-gate="${node.id}" style="margin-bottom:1.1rem">
+        <div class="ic" style="background:#e3f6ec;color:#0f9d58">🎯</div><div class="body"><div class="label">WHOLE ${esc((node.level || "chapter").toUpperCase())}</div><h3>Practice all ${qnHTML(node.id, "n")} questions</h3></div><div class="go">Start →</div></div></div>
         ${kids.length ? `<h2 class="section-title">Practice by topic</h2><div class="bgrid">${kids.map((t, i) => `
-          <button class="bcard" style="--i:${Math.min(i, 12)};--fg:#6366f1" data-quiz="${t.id}" >
-            <span class="bcard-ic">▶</span><span class="bcard-n">${esc(t.name)}</span><span class="bcard-m">${t.qCount ? `${t.qCount} questions` : "Practice"}</span><span class="bcard-arrow">Start</span></button>`).join("")}</div>` : total ? "" : empty("📭", "No questions yet.")}`;
+          <button class="bcard" style="--i:${Math.min(i, 12)};--fg:#6366f1" data-quiz="${t.id}" data-qn-gate="${t.id}">
+            <span class="bcard-ic">▶</span><span class="bcard-n">${esc(t.name)}</span><span class="bcard-m">${qnHTML(t.id, "question")}</span><span class="bcard-arrow">Start</span></button>`).join("")}</div>` : ""}`;
+      // paint cached numbers now, fresh ones as they arrive
+      hydrate(root, [node, ...kids]);
       return;
     }
     body.innerHTML = skel;
@@ -95,5 +97,6 @@ function wire(root, node, total) {
   };
   root.addEventListener("click", act);
   root.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("[data-quiz]")) act(e); });
+  hydrate(root, [node, ...kidsOf(node.id)]);   // header pill count
   draw();
 }

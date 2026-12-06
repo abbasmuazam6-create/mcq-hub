@@ -1,4 +1,4 @@
-// js/core/pick.js
+// js/core/picks.js
 // Random question selection that avoids repeats.
 //
 //  * Seen history: users/{uid}/seen/main  (+ localStorage mirror, works even if rules block the cloud copy)
@@ -11,6 +11,7 @@ import {
 } from "./firebase.js";
 import { shuffle } from "./dom.js";
 import { getQuestionsUnder } from "./store.js";
+import { getQuestionGraph } from "./graphs.js";
 
 const SEEN_CAP = 6000;                 // remember the last 6000 questions per student
 const SCAN_CAP = 1500;                 // never read more than this many docs for one test
@@ -64,6 +65,7 @@ const shape = (d) => {
     id: d.id ?? x.id, text: x.text, options: x.options, correct: x.correct,
     explanation: x.explanation || "", topicId: x.topicId || "", nodeId: x.nodeId || "",
     isDouble: !!x.isDouble,
+    graph: getQuestionGraph(x) || null,        // image / SVG / chart shown with the question
   };
 };
 
