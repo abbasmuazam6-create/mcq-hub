@@ -1,163 +1,143 @@
-// js/components/graph-picker.js — select existing or create new graph for an MCQ
+// js/components/graph-picker.js — pick an existing graph or create a new one for an MCQ
+//
+// Usage: mountGraphPicker(container, { question, onChange })
+//   question  - the draft question object; the picker sets/removes question.graph on it
+//   onChange  - called after a graph is attached or removed
+// Call it ONCE per container (handlers are assigned with on* properties, so a second
+// call replaces the first instead of stacking duplicates).
 import { esc, toast } from "../core/dom.js";
 import {
-  loadGraphLibrary,
-  saveGraphToLibrary,
-  attachGraphToQuestion,
+  loadGraphLibrary, saveGraphToLibrary, attachGraphToQuestion,
+  getQuestionGraph, chartSpec, sanitizeSvg, safeHttpUrl,
 } from "../core/graphs.js";
+import { renderGraph, destroyGraphs } from "./graph-view.js";
 
-function parseCsvNumbers(str) {
-  return String(str || "")
-    .split(",")
-    .map((v) => Number(v.trim()))
-    .filter((n) => !Number.isNaN(n));
+const csvNums = (s) => String(s || "").split(",").map((v) => v.trim()).filter(Boolean).map(Number).filter((n) => !Number.isNaN(n));
+const csvLabels = (s) => String(s || "").split(",").map((v) => v.trim()).filter(Boolean);
+
+function draftFromGraph(g) {
+  const d = {
+    id: "", title: "", subject: "General", kind: "chart", tags: "",
+    graph_alt: "", graph_caption: "", graph_url: "", graph_svg: "",
+    chartType: "line", chartDatasetLabel: "Series A", chartLabels: "A, B, C, D", chartValues: "12, 19, 8, 15",
+    chartJson: "", saveToLib: true,
+  };
+  if (!g) return d;
+  d.id = g.id || "";
+  d.kind = g.kind;
+  d.title = g.caption || g.alt || "";
+  d.graph_alt = g.alt || "";
+  d.graph_caption = g.caption || "";
+  d.graph_url = g.url || "";
+  d.graph_svg = g.svg || "";
+  const spec = chartSpec(g);
+  if (spec) {
+    const ds = spec.data?.datasets;
+    const simple = ["line", "bar"].includes(spec.type) && Array.isArray(ds) && ds.length === 1 &&
+      Array.isArray(ds[0].data) && ds[0].data.every((n) => typeof n === "number");
+    if (simple) {
+      d.chartType = spec.type;
+      d.chartDatasetLabel = ds[0].label || "Values";
+      d.chartLabels = (spec.data.labels || []).join(", ");
+      d.chartValues = ds[0].data.join(", ");
+    } else {
+      d.chartJson = JSON.stringify(spec, null, 2);
+    }
+  }
+  return d;
 }
 
-function parseCsvLabels(str) {
-  return String(str || "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
-
-export function mountGraphPicker(container, { question, onChange }) {
+export function mountGraphPicker(container, { question, onChange } = {}) {
   let library = loadGraphLibrary();
-  let mode = question?.chart ? "chart" : question?.graph_svg ? "svg" : question?.graph_url ? "url" : "library";
+  let mode = "library";
   let search = "";
   let subjectFilter = "ALL";
-  let draft = {
-    id: question?.graph_id || "",
-    title: question?.graph_caption || question?.graph_alt || "",
-    subject: "General",
-    kind: question?.graph_svg ? "svg" : question?.graph_url ? "url" : "chart",
-    tags: "",
-    graph_alt: question?.graph_alt || "",
-    graph_caption: question?.graph_caption || "",
-    graph_url: question?.graph_url || "",
-    graph_svg: question?.graph_svg || "",
-    chartType: question?.chart?.type || "line",
-    chartDatasetLabel: question?.chart?.data?.datasets?.[0]?.label || "Series A",
-    chartLabels: (question?.chart?.data?.labels || ["A", "B", "C", "D"]).join(", "),
-    chartValues: (question?.chart?.data?.datasets?.[0]?.data || [12, 19, 8, 15]).join(", "),
-    chartJson: question?.chart ? JSON.stringify(question.chart, null, 2) : "",
-    saveToLib: true,
-  };
+  let draft = draftFromGraph(getQuestionGraph(question));
+  if (!getQuestionGraph(question)) draft.id = "";
 
-  let previewChartInstance = null;
-
-  function buildDraftGraphObject() {
+  /* ---- build a library-style graph object from the form (throws a readable Error) ---- */
+  function buildDraftGraph() {
+    const base = {
+      id: draft.id, title: draft.title, subject: draft.subject, tags: draft.tags,
+      graph_alt: draft.graph_alt || draft.title, graph_caption: draft.graph_caption,
+      kind: draft.kind, graph_url: "", graph_svg: "", chart: null,
+    };
     if (draft.kind === "url") {
-      return {
-        ...draft,
-        kind: "url",
-        chart: null,
-        graph_svg: "",
-      };
+      const u = safeHttpUrl(draft.graph_url);
+      if (!u) throw new Error("Enter a valid http(s) image link.");
+      return { ...base, graph_url: u };
     }
     if (draft.kind === "svg") {
-      return {
-        ...draft,
-        kind: "svg",
-        chart: null,
-        graph_url: "",
-      };
+      const clean = sanitizeSvg(draft.graph_svg);
+      if (!clean) throw new Error("That SVG is empty or not valid. Paste a full <svg>…</svg> block.");
+      return { ...base, graph_svg: clean };
     }
-
-    // Chart mode: use custom JSON if provided, otherwise build from labels + values
-    let chartSpec = null;
+    let spec;
     if (draft.chartJson.trim()) {
-      chartSpec = JSON.parse(draft.chartJson);
+      try { spec = JSON.parse(draft.chartJson); }
+      catch (e) { throw new Error("Chart JSON is not valid: " + e.message); }
+      if (!spec || typeof spec !== "object" || !spec.data) throw new Error('Chart JSON needs a "data" section.');
     } else {
-      const labels = parseCsvLabels(draft.chartLabels);
-      const data = parseCsvNumbers(draft.chartValues);
-      if (!labels.length || !data.length) {
-        throw new Error("Provide comma-separated labels and numeric values.");
-      }
-      chartSpec = {
+      const labels = csvLabels(draft.chartLabels);
+      const data = csvNums(draft.chartValues);
+      if (!labels.length || !data.length) throw new Error("Provide comma-separated labels and numeric values.");
+      spec = {
         type: draft.chartType || "line",
-        data: {
-          labels,
-          datasets: [
-            {
-              label: draft.chartDatasetLabel || "Values",
-              data,
-              borderColor: "#22d3ee",
-              backgroundColor: "rgba(34, 211, 238, 0.25)",
-              tension: 0.25,
-            },
-          ],
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-        },
+        data: { labels, datasets: [{ label: draft.chartDatasetLabel || "Values", data,
+          borderColor: "#22d3ee", backgroundColor: "rgba(34,211,238,0.25)", tension: 0.25 }] },
+        options: { responsive: true, maintainAspectRatio: false },
       };
     }
-
-    return {
-      ...draft,
-      kind: "chart",
-      chart: chartSpec,
-      graph_url: "",
-      graph_svg: "",
-    };
+    return { ...base, chart: spec };
   }
 
-  function renderPreview(el, graphObj) {
-    if (previewChartInstance) {
-      previewChartInstance.destroy();
-      previewChartInstance = null;
-    }
-    const box = el.querySelector("#gp-preview-box");
-    if (!box) return;
+  const asGraph = (obj) => (obj ? { ...obj, kind: obj.kind } : null);
 
-    if (!graphObj) {
-      box.innerHTML = `<p class="muted">No graph attached to this MCQ.</p>`;
-      return;
+  function previewTarget() {
+    if (mode === "create") {
+      try { return asGraph(buildDraftGraph()); } catch { return null; }
     }
-
-    if (graphObj.kind === "url" && graphObj.graph_url) {
-      box.innerHTML = `
-        <img src="${esc(graphObj.graph_url)}" alt="${esc(graphObj.graph_alt || "Graph preview")}" class="gp-img" />
-        ${graphObj.graph_caption ? `<div class="gp-cap">${esc(graphObj.graph_caption)}</div>` : ""}
-      `;
-      return;
-    }
-
-    if (graphObj.kind === "svg" && graphObj.graph_svg) {
-      box.innerHTML = `
-        <div class="gp-svg">${graphObj.graph_svg}</div>
-        ${graphObj.graph_caption ? `<div class="gp-cap">${esc(graphObj.graph_caption)}</div>` : ""}
-      `;
-      return;
-    }
-
-    if (graphObj.kind === "chart" && graphObj.chart) {
-      box.innerHTML = `
-        <div class="gp-canvas-wrap"><canvas id="gp-chart-canvas"></canvas></div>
-        ${graphObj.graph_caption ? `<div class="gp-cap">${esc(graphObj.graph_caption)}</div>` : ""}
-      `;
-      const canvas = box.querySelector("#gp-chart-canvas");
-      if (canvas && typeof Chart !== "undefined") {
-        previewChartInstance = new Chart(canvas, graphObj.chart);
-      }
-      return;
-    }
-
-    box.innerHTML = `<p class="muted">Enter graph details to see a live preview.</p>`;
+    return getQuestionGraph(question);
   }
 
   function filteredLibrary() {
     const q = search.trim().toLowerCase();
     return library.filter((g) => {
-      const matchSub = subjectFilter === "ALL" || g.subject === subjectFilter;
+      const okSub = subjectFilter === "ALL" || g.subject === subjectFilter;
       const hay = `${g.title} ${g.subject} ${g.kind} ${(g.tags || []).join(" ")}`.toLowerCase();
-      const matchQ = !q || hay.includes(q);
-      return matchSub && matchQ;
+      return okSub && (!q || hay.includes(q));
     });
   }
 
+  function paintPreview() {
+    const box = container.querySelector("#gp-preview-box");
+    if (!box) return;
+    const g = previewTarget();
+    if (!g) {
+      box.innerHTML = `<p class="muted">${mode === "create" ? "Fill in the graph details to see a live preview." : "No graph attached to this MCQ."}</p>`;
+      return;
+    }
+    box.innerHTML = "";
+    const slot = document.createElement("div");
+    box.appendChild(slot);
+    // library items / drafts use the library field names; the renderer wants the question.graph shape
+    const shaped = g.kind && g.url !== undefined ? g : {
+      id: g.id, kind: g.kind, url: g.graph_url || "", svg: g.graph_svg || "",
+      chart: g.chart ? (typeof g.chart === "string" ? g.chart : JSON.stringify(g.chart)) : "",
+      alt: g.graph_alt || g.title || "", caption: g.graph_caption || "",
+    };
+    renderGraph(slot, shaped);
+  }
+
+  function detachFromParentForm() {
+    // The picker lives inside the question <form>. Detach its controls so Enter in a graph
+    // field does not submit the question and half-filled graph fields never block saving.
+    container.querySelectorAll("input, select, textarea").forEach((el) => el.setAttribute("form", "gp-detached"));
+  }
+
   function draw() {
+    destroyGraphs(container);
+    const attached = getQuestionGraph(question);
     const subjects = ["ALL", ...new Set(library.map((g) => g.subject).filter(Boolean))];
     const matches = filteredLibrary();
 
@@ -166,36 +146,31 @@ export function mountGraphPicker(container, { question, onChange }) {
         <div class="gp-top">
           <div>
             <h3>MCQ Graph</h3>
-            <small class="muted">Select an existing graph from your library or create a new one.</small>
+            <small class="muted">Choose a graph from your library or create a new one.</small>
           </div>
           <div class="gp-tabs">
             <button type="button" class="chip ${mode === "library" ? "on" : ""}" data-gp-mode="library">Library (${library.length})</button>
             <button type="button" class="chip ${mode === "create" ? "on" : ""}" data-gp-mode="create">+ Create New</button>
-            ${(question?.chart || question?.graph_svg || question?.graph_url)
-              ? `<button type="button" class="chip" id="gp-clear">Remove Graph</button>`
-              : ""}
+            ${attached ? `<button type="button" class="chip" data-gp-edit>Edit Current</button><button type="button" class="chip" data-gp-clear>Remove Graph</button>` : ""}
           </div>
         </div>
 
         ${mode === "library" ? `
           <div class="gp-filters">
-            <input type="search" id="gp-search" placeholder="Search by topic, tag, or title…" value="${esc(search)}" />
+            <input type="search" id="gp-search" placeholder="Search by title, subject or tag…" value="${esc(search)}" />
             <select id="gp-subject">
               ${subjects.map((s) => `<option value="${esc(s)}" ${s === subjectFilter ? "selected" : ""}>${s === "ALL" ? "All subjects" : esc(s)}</option>`).join("")}
             </select>
           </div>
           <div class="gp-list">
             ${matches.length ? matches.map((g) => `
-              <div class="gp-item ${question?.graph_id === g.id ? "selected" : ""}">
+              <div class="gp-item ${attached?.id === g.id ? "selected" : ""}">
                 <div>
                   <b>${esc(g.title)}</b>
-                  <div class="muted">${esc(g.subject)} · <span class="gp-badge">${esc(g.kind.toUpperCase())}</span>${g.tags?.length ? ` · ${esc(g.tags.join(", "))}` : ""}</div>
+                  <div class="muted">${esc(g.subject)} · <span class="gp-badge">${esc(String(g.kind || "").toUpperCase())}</span>${g.tags?.length ? ` · ${esc(g.tags.join(", "))}` : ""}</div>
                 </div>
-                <button type="button" class="btn btn-sm" data-pick-id="${esc(g.id)}">
-                  ${question?.graph_id === g.id ? "Selected ✓" : "Use Graph"}
-                </button>
-              </div>
-            `).join("") : `<div class="muted">No matching graphs found. Switch to <b>+ Create New</b>.</div>`}
+                <button type="button" class="btn btn-sm" data-pick-id="${esc(g.id)}">${attached?.id === g.id ? "Selected ✓" : "Use Graph"}</button>
+              </div>`).join("") : `<div class="muted">No matching graphs. Switch to <b>+ Create New</b>.</div>`}
           </div>
         ` : `
           <div class="gp-form">
@@ -207,12 +182,8 @@ export function mountGraphPicker(container, { question, onChange }) {
                   <option value="url" ${draft.kind === "url" ? "selected" : ""}>Image URL</option>
                 </select>
               </label>
-              <label>Subject
-                <input type="text" id="gp-sub" value="${esc(draft.subject)}" placeholder="e.g. Physics, Math" />
-              </label>
-              <label>Title
-                <input type="text" id="gp-title" value="${esc(draft.title)}" placeholder="Short descriptive title" />
-              </label>
+              <label>Subject <input type="text" id="gp-sub" value="${esc(draft.subject)}" placeholder="e.g. Physics, Math" /></label>
+              <label>Title <input type="text" id="gp-title" value="${esc(draft.title)}" placeholder="Short descriptive title" /></label>
             </div>
 
             ${draft.kind === "chart" ? `
@@ -223,19 +194,13 @@ export function mountGraphPicker(container, { question, onChange }) {
                     <option value="bar" ${draft.chartType === "bar" ? "selected" : ""}>Bar</option>
                   </select>
                 </label>
-                <label>Series Label
-                  <input type="text" id="gp-clabel" value="${esc(draft.chartDatasetLabel)}" />
-                </label>
+                <label>Series Label <input type="text" id="gp-clabel" value="${esc(draft.chartDatasetLabel)}" /></label>
               </div>
               <div class="gp-row">
-                <label>X-Axis Labels (comma-separated)
-                  <input type="text" id="gp-labels" value="${esc(draft.chartLabels)}" placeholder="0s, 1s, 2s, 3s" />
-                </label>
-                <label>Values (comma-separated numbers)
-                  <input type="text" id="gp-values" value="${esc(draft.chartValues)}" placeholder="0, 5, 10, 15" />
-                </label>
+                <label>X-Axis Labels (comma-separated) <input type="text" id="gp-labels" value="${esc(draft.chartLabels)}" placeholder="0s, 1s, 2s, 3s" /></label>
+                <label>Values (comma-separated numbers) <input type="text" id="gp-values" value="${esc(draft.chartValues)}" placeholder="0, 5, 10, 15" /></label>
               </div>
-              <label>Custom Chart.js JSON (optional — overrides above if filled)
+              <label>Custom Chart.js JSON (optional, overrides the fields above)
                 <textarea id="gp-json" rows="4" placeholder='{"type":"line","data":{...}}'>${esc(draft.chartJson)}</textarea>
               </label>
             ` : draft.kind === "svg" ? `
@@ -243,116 +208,84 @@ export function mountGraphPicker(container, { question, onChange }) {
                 <textarea id="gp-svg" rows="5" placeholder='<svg viewBox="0 0 300 180">...</svg>'>${esc(draft.graph_svg)}</textarea>
               </label>
             ` : `
-              <label>Image URL
-                <input type="url" id="gp-url" value="${esc(draft.graph_url)}" placeholder="https://.../graph.png" />
-              </label>
+              <label>Image URL <input type="text" id="gp-url" value="${esc(draft.graph_url)}" placeholder="https://.../graph.png" /></label>
             `}
 
             <div class="gp-row">
-              <label>Caption (shown below graph)
-                <input type="text" id="gp-cap" value="${esc(draft.graph_caption)}" placeholder="Optional caption" />
-              </label>
-              <label>Alt Text (accessibility)
-                <input type="text" id="gp-alt" value="${esc(draft.graph_alt)}" placeholder="Describe key trend or values" />
-              </label>
-              <label>Tags (comma-separated)
-                <input type="text" id="gp-tags" value="${esc(draft.tags)}" placeholder="slope, velocity, q1" />
-              </label>
+              <label>Caption <input type="text" id="gp-cap" value="${esc(draft.graph_caption)}" placeholder="Optional caption" /></label>
+              <label>Alt Text <input type="text" id="gp-alt" value="${esc(draft.graph_alt)}" placeholder="Describe the key trend or values" /></label>
+              <label>Tags <input type="text" id="gp-tags" value="${esc(draft.tags)}" placeholder="slope, velocity" /></label>
             </div>
 
             <div class="gp-actions">
-              <label class="gp-check">
-                <input type="checkbox" id="gp-save-lib" ${draft.saveToLib ? "checked" : ""} />
-                Save to reusable graph library
-              </label>
+              <label class="gp-check"><input type="checkbox" id="gp-save-lib" ${draft.saveToLib ? "checked" : ""} /> Save to reusable library</label>
               <div class="gp-btn-group">
-                <button type="button" class="chip" id="gp-refresh-preview">Preview</button>
-                <button type="button" class="btn" id="gp-attach-new">Save & Attach to MCQ</button>
+                <button type="button" class="chip" data-gp-preview>Preview</button>
+                <button type="button" class="btn" data-gp-attach>Save &amp; Attach to MCQ</button>
               </div>
             </div>
           </div>
         `}
 
         <div class="gp-preview">
-          <div class="gp-preview-head"><small class="muted">Live Preview</small></div>
+          <div class="gp-preview-head"><small class="muted">${mode === "create" ? "Draft preview" : "Attached graph"}</small></div>
           <div id="gp-preview-box"></div>
         </div>
-      </div>
-    `;
+      </div>`;
 
-    // Render preview for current attached graph or draft
-    try {
-      const activePreview = mode === "create"
-        ? buildDraftGraphObject()
-        : library.find((g) => g.id === question?.graph_id) || (question?.chart || question?.graph_svg || question?.graph_url ? question : null);
-      renderPreview(container, activePreview);
-    } catch {
-      renderPreview(container, null);
-    }
+    detachFromParentForm();
+    paintPreview();
   }
 
-  function syncInputsToDraft() {
-    const getVal = (sel) => container.querySelector(sel)?.value ?? "";
-    draft.subject = getVal("#gp-sub") || draft.subject;
-    draft.title = getVal("#gp-title") || draft.title;
-    draft.graph_caption = getVal("#gp-cap");
-    draft.graph_alt = getVal("#gp-alt") || draft.title;
-    draft.tags = getVal("#gp-tags");
-    draft.saveToLib = Boolean(container.querySelector("#gp-save-lib")?.checked);
-
+  function readForm() {
+    const v = (sel) => container.querySelector(sel)?.value;
+    draft.subject = v("#gp-sub") ?? draft.subject;
+    draft.title = v("#gp-title") ?? draft.title;
+    draft.graph_caption = v("#gp-cap") ?? draft.graph_caption;
+    draft.graph_alt = v("#gp-alt") ?? draft.graph_alt;
+    draft.tags = v("#gp-tags") ?? draft.tags;
+    const lib = container.querySelector("#gp-save-lib");
+    if (lib) draft.saveToLib = lib.checked;
     if (draft.kind === "chart") {
-      draft.chartType = getVal("#gp-ctype") || "line";
-      draft.chartDatasetLabel = getVal("#gp-clabel") || "Values";
-      draft.chartLabels = getVal("#gp-labels");
-      draft.chartValues = getVal("#gp-values");
-      draft.chartJson = getVal("#gp-json");
-    } else if (draft.kind === "svg") {
-      draft.graph_svg = getVal("#gp-svg");
-    } else if (draft.kind === "url") {
-      draft.graph_url = getVal("#gp-url");
-    }
+      draft.chartType = v("#gp-ctype") ?? draft.chartType;
+      draft.chartDatasetLabel = v("#gp-clabel") ?? draft.chartDatasetLabel;
+      draft.chartLabels = v("#gp-labels") ?? draft.chartLabels;
+      draft.chartValues = v("#gp-values") ?? draft.chartValues;
+      draft.chartJson = v("#gp-json") ?? draft.chartJson;
+    } else if (draft.kind === "svg") draft.graph_svg = v("#gp-svg") ?? draft.graph_svg;
+    else draft.graph_url = v("#gp-url") ?? draft.graph_url;
   }
 
-  container.addEventListener("input", (e) => {
-    if (e.target.id === "gp-search") {
-      search = e.target.value;
-      draw();
-    } else if (mode === "create") {
-      syncInputsToDraft();
-      try {
-        renderPreview(container, buildDraftGraphObject());
-      } catch {
-        // Keep typing smoothly even if JSON or numbers are half-typed
-      }
-    }
-  });
+  /* ---- events (assigned, not added: a re-mount replaces them) ---- */
+  let previewTimer;
+  container.oninput = (e) => {
+    if (e.target.id === "gp-search") { search = e.target.value; draw(); container.querySelector("#gp-search")?.focus(); return; }
+    if (mode !== "create") return;
+    readForm();
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(paintPreview, 250);            // debounce: charts are not redrawn on every key
+  };
 
-  container.addEventListener("change", (e) => {
-    if (e.target.id === "gp-subject") {
-      subjectFilter = e.target.value;
-      draw();
-    } else if (e.target.id === "gp-kind") {
-      syncInputsToDraft();
-      draft.kind = e.target.value;
-      draw();
-    } else if (mode === "create") {
-      syncInputsToDraft();
-      draw();
-    }
-  });
+  container.onchange = (e) => {
+    if (e.target.id === "gp-subject") { subjectFilter = e.target.value; draw(); return; }
+    if (mode !== "create") return;
+    readForm();
+    if (e.target.id === "gp-kind") { draft.kind = e.target.value; draw(); }
+  };
 
-  container.addEventListener("click", (e) => {
+  container.onclick = (e) => {
     const modeBtn = e.target.closest("[data-gp-mode]");
     if (modeBtn) {
-      if (mode === "create") syncInputsToDraft();
+      if (mode === "create") readForm();
       mode = modeBtn.dataset.gpMode;
+      if (mode === "create" && !getQuestionGraph(question)) draft = { ...draftFromGraph(null), subject: draft.subject };
       draw();
       return;
     }
 
-    const pickBtn = e.target.closest("[data-pick-id]");
-    if (pickBtn) {
-      const chosen = library.find((g) => g.id === pickBtn.dataset.pickId);
+    const pick = e.target.closest("[data-pick-id]");
+    if (pick) {
+      const chosen = library.find((g) => g.id === pick.dataset.pickId);
       if (!chosen) return;
       attachGraphToQuestion(question, chosen);
       toast(`Attached "${chosen.title}"`, "ok");
@@ -361,42 +294,45 @@ export function mountGraphPicker(container, { question, onChange }) {
       return;
     }
 
-    if (e.target.closest("#gp-clear")) {
+    if (e.target.closest("[data-gp-clear]")) {
       attachGraphToQuestion(question, null);
-      toast("Graph removed from MCQ", "info");
+      toast("Graph removed from this MCQ", "ok");
       onChange?.(question);
       draw();
       return;
     }
 
-    if (e.target.closest("#gp-refresh-preview")) {
-      syncInputsToDraft();
-      try {
-        renderPreview(container, buildDraftGraphObject());
-      } catch (err) {
-        toast(err.message, "bad");
-      }
+    if (e.target.closest("[data-gp-edit]")) {
+      draft = draftFromGraph(getQuestionGraph(question));
+      mode = "create";
+      draw();
       return;
     }
 
-    if (e.target.closest("#gp-attach-new")) {
-      syncInputsToDraft();
+    if (e.target.closest("[data-gp-preview]")) {
+      readForm();
+      try { buildDraftGraph(); paintPreview(); } catch (err) { toast(err.message, "warn"); }
+      return;
+    }
+
+    if (e.target.closest("[data-gp-attach]")) {
+      readForm();
       try {
-        let built = buildDraftGraphObject();
-        if (built.saveToLib) {
+        let built = buildDraftGraph();
+        if (draft.saveToLib) {
           built = saveGraphToLibrary(built);
           library = loadGraphLibrary();
         }
         attachGraphToQuestion(question, built);
-        toast("Graph attached to MCQ", "ok");
+        toast("Graph attached to this MCQ", "ok");
         onChange?.(question);
         mode = "library";
         draw();
       } catch (err) {
-        toast(err.message, "bad");
+        toast(err.message, "warn");
       }
     }
-  });
+  };
 
   draw();
 }

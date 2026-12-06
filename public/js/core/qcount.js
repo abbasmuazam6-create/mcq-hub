@@ -1,13 +1,17 @@
 // js/core/qcount.js
 // Accurate question counts for student cards.
-//  - counts ONLY active questions (what a student can actually practise)
-//  - topic -> questions where nodeId == topic
-//  - every other level -> questions where path array-contains node (everything below it)
-//  - Firestore aggregate count(): no documents downloaded, ~1 read per 1000 matches
+//  - counts ONLY active questions (exactly what a student can practise)
+//  - every level counts questions whose `path` contains the node, which is the same rule the
+//    practice picker (core/picks.js) uses - so a card never promises more or fewer than you get
+//  - Firestore aggregate count(): no documents are downloaded (~1 read per 1000 matches)
 //  - cached in memory + localStorage (5 min), painted instantly then refreshed
+//
+// This replaces the old denormalised `qCount` field on topic nodes. That field is only
+// incremented by some code paths, so it drifts - which is why some topics showed 0/short counts.
 import { db, collection, query, where, getCountFromServer } from "./firebase.js";
+import { kidsOf } from "./store.js";
 
-const KEY = "qcnt:v2";
+const KEY = "qcnt:v3";
 const TTL = 5 * 60_000;
 const FMT = {
   n: (n) => String(n),
@@ -27,15 +31,30 @@ const persist = () => {
 export const cachedCount = (id) => (store[id] ? store[id].n : null);
 const fresh = (id) => store[id] && Date.now() - store[id].at < TTL;
 
+const agg = async (...c) => (await getCountFromServer(query(collection(db, "questions"), ...c))).data().count;
+const ACTIVE = () => where("status", "==", "active");
+
+async function countActive(node) {
+  try {
+    return await agg(where("path", "array-contains", node.id), ACTIVE());
+  } catch (e) {
+    // The path+status index (see firestore.indexes.json) is not deployed yet. Fall back to
+    // queries that only need Firestore's automatic indexes, so cards still show real numbers.
+    console.warn("[qcount] path+status index missing, using fallback:", e.code || e.message);
+    if (node.level === "topic") return agg(where("nodeId", "==", node.id), ACTIVE());
+    if (node.level === "chapter") {
+      const ids = [node.id, ...kidsOf(node.id).map((k) => k.id)];
+      const parts = await Promise.all(ids.map((id) => agg(where("nodeId", "==", id), ACTIVE())));
+      return parts.reduce((a, b) => a + b, 0);
+    }
+    throw e;
+  }
+}
+
 const inflight = new Map();
 function fetchOne(node) {
   if (inflight.has(node.id)) return inflight.get(node.id);
-  const scope = node.level === "topic"
-    ? where("nodeId", "==", node.id)
-    : where("path", "array-contains", node.id);
-  const p = getCountFromServer(query(collection(db, "questions"), scope, where("status", "==", "active")))
-    .then((s) => s.data().count)
-    .finally(() => inflight.delete(node.id));
+  const p = countActive(node).finally(() => inflight.delete(node.id));
   inflight.set(node.id, p);
   return p;
 }
@@ -70,7 +89,7 @@ export function qnHTML(id, fmt = "n") {
   return `<span data-qn="${id}" data-fmt="${fmt}">${c == null ? "…" : FMT[fmt](c)}</span>`;
 }
 
-// Any element with data-qn-gate="NODE_ID" is disabled / greyed out when that node has 0 questions.
+// Any element with data-qn-gate="NODE_ID" is greyed out (and disabled, if a button) when that node has 0 questions.
 export function paintOne(root, id, n) {
   root.querySelectorAll(`[data-qn="${id}"]`).forEach((el) => {
     el.textContent = n == null ? "—" : (FMT[el.dataset.fmt] || FMT.n)(n);

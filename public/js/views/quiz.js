@@ -5,6 +5,8 @@ import { MAX_Q, clampCount, lastCount, countPickerHTML, mountCountPicker } from 
 import { getExamSyllabus, buildExamTest, examShares, sectionLabel } from "../core/exams.js";
 import { recordAttempt } from "../core/stats.js";
 import { pickQuestions, markSeen } from "../core/picks.js";
+import { getQuestionGraph } from "../core/graphs.js";
+import { renderGraph, destroyGraphs } from "../components/graph-view.js";
 import { db, doc, collection, getDocs, query, limit, setDoc, deleteDoc, writeBatch } from "../core/firebase.js";
 
 let session = null;
@@ -363,6 +365,7 @@ function onLeave() {
   if (!location.hash.startsWith("#/quiz")) {
     stopTimer();
     clearAdvanceTimer();
+    destroyGraphs(document);
     window.removeEventListener("hashchange", onLeave);
   }
 }
@@ -565,6 +568,7 @@ function renderQuiz() {
       </div>
       <div class="progress"><i style="width:${((s.idx + (shown || (test && ch !== undefined) ? 1 : 0)) / s.qs.length) * 100}%"></i></div>
       <h3 class="qtext" style="white-space:pre-line">${esc(q.text)}</h3>
+      ${getQuestionGraph(q) ? `<div class="qgraph" data-qgraph></div>` : ""}
       <div class="opts ${shown ? "shown" : ""}">${opts}</div>
       ${shown ? `<div class="expl ${ch === q.correct ? "ok" : "bad"} animate-slide-up">
         <b>${ch === q.correct ? "Correct! 🎉" : "Not quite. ⚠️"}</b> Answer: ${letters[q.correct]}.${q.explanation ? " " + esc(q.explanation) : ""}
@@ -594,6 +598,10 @@ function triggerAnswerFeedback(root, chosenIdx, correctIdx) {
 function mountQuiz(root) {
   ensureBubbleStyles();
   const test = session.mode === "test";
+
+  // draw this question's graph (image / SVG / chart), if it has one
+  const gEl = root.querySelector("[data-qgraph]");
+  if (gEl) renderGraph(gEl, getQuestionGraph(session.qs[session.idx]));
 
   root.querySelectorAll("[data-opt]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -738,6 +746,7 @@ function rerender(root, instant = false) {
   if (!session || finishing) return;
   const paint = () => {
     if (!session || finishing) return;
+    destroyGraphs(root);                 // free the previous question's chart before replacing the DOM
     root.innerHTML = renderQuiz();
     mountQuiz(root);
     tick();
@@ -759,6 +768,7 @@ function snapOf(q) {
     correct: q.correct,
     explanation: q.explanation || "",
     topicId: q.topicId || "",
+    graph: getQuestionGraph(q) || null,     // keep the graph with bookmarks / mistakes
     at: Date.now(),
   };
 }
@@ -783,6 +793,7 @@ async function finish() {
   stopTimer();
   clearAdvanceTimer();
   document.getElementById("quiz-start-popup")?.remove();
+  destroyGraphs(document);
   try {
     let c = 0, w = 0, sk = 0;
     const qs = s.qs.map((q) => {
@@ -790,7 +801,7 @@ async function finish() {
       if (ch === undefined) sk++;
       else if (ch === q.correct) c++;
       else w++;
-      return { ...q, chosen: ch === undefined ? -1 : ch };
+      return { ...q, graph: getQuestionGraph(q) || null, chosen: ch === undefined ? -1 : ch };
     });
     const total = qs.length;
     const uid = window.__ctx.user.uid;
