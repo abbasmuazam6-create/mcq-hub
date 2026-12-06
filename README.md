@@ -48,6 +48,18 @@ Local testing: `firebase emulators:start --only hosting` or `npx serve public`. 
 
 **Speed:** syllabus is cached in the browser and re-downloaded only when an admin changes it; tests are built from at most two indexed queries; results are saved in one batch; Firestore offline cache is on.
 
+## Exam Prep (syllabus tests)
+
+Replaces the old "mixed" quick test. Admin panel → **Exam syllabi**: create a test (e.g. *MDCAT* or *Engineering*), add the subjects / chapters / topics it may use and give each a weight (share of questions). Students open **Exam Prep**, see exactly what is in the test (subjects, chapters, % share), choose how many questions (5–250) and start. Questions are drawn only from the listed sections, so MDCAT students never see mathematics and engineering students never see biology. Stored in `examSyllabi/{id}` (`status`: draft / active / archived). **Deploy the rules after pulling:** `firebase deploy --only firestore:rules`.
+
+## Practice and custom tests
+
+Every practice session first asks "how many questions?" (up to 250). The custom test builder narrows subject → chapter → topic.
+
+## Games
+
+`#/games` has six brain games with endless levels, each harder than the last (Memory Match, Quick Math, Number Pattern, Word Scramble, Sequence Memory, Sharp Eyes). Progress is stored in the browser. To add a game: create `js/games/<name>.js` (see `engine.js` for the shape) and list it in `js/games/index.js`.
+
 ## Good to know
 
 - Answers are checked in the browser, so a technically skilled student could read them from the network tab. Fine for practice; for high-stakes exams move grading into a Cloud Function later.

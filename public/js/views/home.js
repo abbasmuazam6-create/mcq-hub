@@ -56,10 +56,18 @@ async function render() {
   const myRank = lb.findIndex((r) => r.id === uid);
   const max = Math.max(1, ...per), boards = kidsOf(null);
 
-  const acts = [];
-  if (lastTopic) acts.push(action("CONTINUE", `Resume ${lastTopic.name}`, "👉", "#6366f1", "resume"));
-  if (wrong) acts.push(action("MISTAKES", `${wrong} question${wrong === 1 ? "" : "s"} to review`, "🎯", "#ef4444", "mistakes"));
-  if (bm) acts.push(action("BOOKMARKS", `${bm} saved question${bm === 1 ? "" : "s"}`, "★", "#8b5cf6", "bookmarks"));
+  const track = localStorage.getItem("examTrack");
+  const tiles = [
+    tile("#/exams", "🎓", "Exam Prep", "Syllabus tests for your exam", "#e11d48"),
+    tile("#/custom", "🧩", "Custom Test", "Pick chapters and topics", "#ec4899"),
+    tile("#boards", "📚", "Practice by Board", "Subject → chapter → topic", "#6366f1", "", "boards"),
+    tile("#/games", "🎮", "Games", "Endless brain games", "#f97316"),
+    tile("#/wrong", "🎯", "Mistakes", wrong ? "Review and fix them" : "Nothing to review", "#ef4444", wrong || ""),
+    tile("#/bookmarks", "★", "Bookmarks", bm ? "Your saved questions" : "Tap ★ in a quiz", "#8b5cf6", bm || ""),
+    tile("#/weak", "📉", "Weak Topics", "Where to focus next", "#10b981"),
+    tile("#/leaderboard", "🏆", "Leaderboard", myRank >= 0 ? `You are #${myRank + 1} this week` : "See the top students", "#f59e0b"),
+    tile("#/history", "🕘", "History", "Past tests and results", "#3b82f6"),
+  ].join("");
 
   return `
     <!-- Modern Moving Animated Welcome Banner (Flat, No 3D) -->
@@ -73,7 +81,8 @@ async function render() {
         <p class="text-sm sm:text-base text-white/90">${todayN >= GOAL ? "Daily goal complete. Outstanding work!" : `${GOAL - todayN} more question${GOAL - todayN === 1 ? "" : "s"} to hit today's goal.`}</p>
         <div class="flex flex-wrap items-center gap-3 pt-2">
           ${streak ? `<span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-amber-500/90 text-white shadow-md">🔥 ${streak}-day streak</span>` : ""}
-          <button class="btn-flat px-5 py-2.5 rounded-xl font-display font-bold text-xs text-indigo-900 bg-white hover:bg-slate-100 shadow-md transition-all hover:-translate-y-0.5" data-act="quick">⚡ Quick Drill</button>
+          ${lastTopic ? `<button class="btn-flat px-5 py-2.5 rounded-xl font-display font-bold text-xs text-indigo-900 bg-white hover:bg-slate-100 shadow-md transition-all hover:-translate-y-0.5" data-act="resume">▶ Continue ${esc(lastTopic.name)}</button>` : ""}
+          <button class="btn-flat px-5 py-2.5 rounded-xl font-display font-bold text-xs ${lastTopic ? "text-white bg-white/20 hover:bg-white/30 border border-white/30" : "text-indigo-900 bg-white hover:bg-slate-100 shadow-md"} transition-all hover:-translate-y-0.5" data-act="quick">${track ? "⚡ Quick practice" : "🎓 Choose your exam"}</button>
         </div>
       </div>
       
@@ -90,6 +99,9 @@ async function render() {
       </div>
     </section>
 
+    <h2 class="font-display font-extrabold text-xl mb-3 text-slate-900 dark:text-slate-100">What would you like to do?</h2>
+    <div class="dh-tiles">${tiles}</div>
+
     <!-- 3D KPI Stat Grid -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
       ${stat(acc, "Accuracy", "#10b981", 0, "%")}
@@ -98,7 +110,6 @@ async function render() {
       ${stat(streak, "Day Streak", "#f59e0b", 3)}
     </div>
 
-    ${acts.length ? `<div class="grid sm:grid-cols-3 gap-4 mb-8">${acts.map((c, i) => c.replace("<div", `<div style="--i:${i}"`)).join("")}</div>` : ""}
 
     <div class="grid lg:grid-cols-2 gap-6 mb-8">
       <div class="card-3d rounded-3xl p-6 bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-indigo-500/30">
@@ -181,15 +192,8 @@ async function render() {
       </div>
     </div>
 
-    <h2 class="font-display font-extrabold text-2xl mb-6 text-slate-900 dark:text-slate-100">Explore Boards</h2>
-    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">${boards.map(boardCard).join("")}</div>
-
-    <h2 class="font-display font-extrabold text-2xl mb-4 text-slate-900 dark:text-slate-100">Upcoming Features</h2>
-    <div class="grid sm:grid-cols-3 gap-4">
-      <div class="card-3d rounded-2xl p-4 text-center font-semibold text-sm bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-indigo-500/30 text-slate-800 dark:text-slate-200">🗓️ Study Planner</div>
-      <div class="card-3d rounded-2xl p-4 text-center font-semibold text-sm bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-indigo-500/30 text-slate-800 dark:text-slate-200">🎖️ Badges &amp; Achievements</div>
-      <div class="card-3d rounded-2xl p-4 text-center font-semibold text-sm bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-indigo-500/30 text-slate-800 dark:text-slate-200">⚔️ Daily Challenges</div>
-    </div>`;
+    <h2 id="boards" class="font-display font-extrabold text-xl mb-4 text-slate-900 dark:text-slate-100">Practice by board</h2>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">${boards.map(boardCard).join("")}</div>`;
 }
 
 function renderLeaderboardMarkup(lb, uid, myRank) {
@@ -215,22 +219,16 @@ function renderLeaderboardMarkup(lb, uid, myRank) {
   return rows + note;
 }
 
+const tile = (href, ic, title, sub, fg, badge = "", act = "") => `
+  <a class="dh-tile" href="${href}" ${act ? `data-act="${act}"` : ""} style="--fg:${fg}">
+    ${badge !== "" ? `<span class="dh-n">${badge}</span>` : ""}
+    <span class="dh-ic">${ic}</span><span class="dh-t">${esc(title)}</span><span class="dh-s">${esc(sub)}</span>
+  </a>`;
+
 const stat = (n, label, c, i, suf = "") => `
   <div class="card-3d rounded-2xl p-5 flex flex-col justify-between border-l-4 bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-indigo-500/30" style="border-left-color: ${c}">
     <div class="font-display font-extrabold text-2xl sm:text-3xl text-slate-900 dark:text-slate-100" data-count="${n}" data-suf="${suf}">0${suf}</div>
     <div class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wide mt-1">${label}</div>
-  </div>`;
-
-const action = (label, title, icon, fg, act) => `
-  <div class="btn-3d card-3d rounded-2xl p-5 flex items-center justify-between cursor-pointer hover:border-indigo-500/50 transition-all group bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-indigo-500/30 text-slate-900 dark:text-slate-100" data-act="${act}" role="button" tabindex="0">
-    <div class="flex items-center gap-4">
-      <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-xl bg-indigo-500/10 shadow-sm" style="color:${fg}">${icon}</div>
-      <div>
-        <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-500">${label}</div>
-        <h3 class="font-display font-bold text-sm sm:text-base mt-0.5">${esc(title)}</h3>
-      </div>
-    </div>
-    <div class="text-xs font-bold text-indigo-600 dark:text-cyan-400 group-hover:translate-x-1 transition-transform">Open →</div>
   </div>`;
 
 function boardCard(board, i) {
@@ -269,9 +267,8 @@ function wire(root) {
   const go = (e) => {
     const attr = e.target.closest("[data-act]");
     const act = attr ? attr.dataset.act : null;
-    if (act === "quick") location.hash = "#/quiz?quick=1";
-    else if (act === "mistakes") location.hash = "#/wrong";
-    else if (act === "bookmarks") location.hash = "#/bookmarks";
+    if (act === "quick") { const t = localStorage.getItem("examTrack"); location.hash = t ? `#/quiz?exam=${t}` : "#/exams"; }
+    else if (act === "boards") { e.preventDefault(); document.getElementById("boards")?.scrollIntoView({ behavior: "smooth", block: "start" }); }
     else if (act === "resume") { try { const s = JSON.parse(localStorage.getItem("sel") || "{}"); if (s.lastTopic) location.hash = `#/chapter/${s.lastTopic}`; } catch {} }
   };
   root.addEventListener("click", go);

@@ -1,74 +1,201 @@
 rules_version = '2';
+
+// Hybrid rules: one ruleset for the web app (top-level attempts, wrong, stats,
+// seen, imports ...) and the Flutter mobile app (offline-first sync under
+// users/{uid}/attempts | custom_mcqs | study_blocks | bookmarks, plus the
+// shared nodes / questions / videos catalog).
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ---------- helpers ----------
-    function signedIn() { return request.auth != null; }
-    function profilePath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
-    function hasProfile() { return signedIn() && exists(profilePath()); }
-    function isActive() { return hasProfile() && get(profilePath()).data.active == true; }
-    function isAdmin() { return isActive() && get(profilePath()).data.role == 'admin'; }
-    function isStaff() {
-      return isActive() && (get(profilePath()).data.role == 'admin' || get(profilePath()).data.role == 'teacher');
-    }
-    function registrationOpen() {
-      return get(/databases/$(database)/documents/settings/app).data.registrationOpen == true;
+    // ---------- Helpers ----------
+    function signedIn() {
+      return request.auth != null;
     }
 
-    // ---------- app settings (registration lock lives here) ----------
+    function profilePath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function hasProfile() {
+      return signedIn() && exists(profilePath());
+    }
+
+    function isActive() {
+      return hasProfile() &&
+        get(profilePath()).data.active == true;
+    }
+
+    function isAdmin() {
+      return isActive() &&
+        get(profilePath()).data.role == 'admin';
+    }
+
+    function isStaff() {
+      return isActive() &&
+        (
+          get(profilePath()).data.role == 'admin' ||
+          get(profilePath()).data.role == 'teacher'
+        );
+    }
+
+    function isOwnerActive(uid) {
+      return isActive() && request.auth.uid == uid;
+    }
+
+    // Safe even when settings/app has not been created yet.
+    function registrationOpen() {
+      let path = /databases/$(database)/documents/settings/app;
+      return !exists(path) || get(path).data.get('registrationOpen', true) == true;
+    }
+
+    // ---------- App settings ----------
     match /settings/{id} {
       allow read: if true;
       allow create, delete: if isAdmin();
-      // admin can change anything; teachers may only bump the syllabus cache version
+
       allow update: if isAdmin() ||
-        (isStaff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['syllabusVersion']));
+        (
+          isStaff() &&
+          request.resource.data.diff(resource.data)
+            .affectedKeys()
+            .hasOnly(['syllabusVersion'])
+        );
     }
 
-    // ---------- user profiles ----------
+    // ---------- User profiles ----------
     match /users/{uid} {
-      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+
+      allow get: if signedIn() &&
+        (request.auth.uid == uid || isAdmin());
+
       allow list: if isAdmin();
-      // Self-registration only while the admin has registration open.
-      allow create: if signedIn() && request.auth.uid == uid && registrationOpen()
-        && request.resource.data.role == 'student'
-        && request.resource.data.active == true
-        && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'active', 'createdAt']);
+
+      allow create: if signedIn() &&
+        request.auth.uid == uid &&
+        registrationOpen() &&
+        request.resource.data.role == 'student' &&
+        request.resource.data.active == true &&
+        request.resource.data.keys().hasOnly([
+          'name',
+          'email',
+          'role',
+          'active',
+          'createdAt',
+          'agreedToTerms'
+        ]);
+
       allow update: if isAdmin() ||
-        (signedIn() && request.auth.uid == uid &&
-         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']));
+        (
+          signedIn() &&
+          request.auth.uid == uid &&
+          request.resource.data.diff(resource.data)
+            .affectedKeys()
+            .hasOnly(['name'])
+        );
+
       allow delete: if isAdmin();
     }
 
+    // ---------- Per-user data: web app ----------
     match /users/{uid}/bookmarks/{id} {
-      allow read, write: if isActive() && request.auth.uid == uid;
-    }
-    match /users/{uid}/wrong/{id} {
-      allow read, write: if isActive() && request.auth.uid == uid;
+      allow read, write: if isOwnerActive(uid);
     }
 
-    // ---------- syllabus tree + question bank ----------
+    match /users/{uid}/wrong/{id} {
+      allow read, write: if isOwnerActive(uid);
+    }
+
+    match /users/{uid}/stats/{id} {
+      allow read, write: if isOwnerActive(uid);
+    }
+
+    match /users/{uid}/seen/{documentId} {
+      allow read, write: if isOwnerActive(uid);
+    }
+
+    // ---------- Per-user data: mobile app sync ----------
+    match /users/{uid}/attempts/{id} {
+      allow read, write: if isOwnerActive(uid);
+    }
+
+    match /users/{uid}/custom_mcqs/{id} {
+      allow read, write: if isOwnerActive(uid);
+    }
+
+    match /users/{uid}/study_blocks/{id} {
+      allow read, write: if isOwnerActive(uid);
+    }
+
+    // ---------- Quiz attempt summaries (web) ----------
+    match /attempts/{attemptId} {
+      allow read: if isActive() &&
+        (isStaff() || resource.data.uid == request.auth.uid);
+
+      allow create: if isActive() &&
+        request.resource.data.uid == request.auth.uid;
+
+      allow update, delete: if isStaff();
+    }
+
+    // ---------- Detailed quiz answers (web) ----------
+    match /attemptDetails/{attemptId} {
+      allow read: if isActive() &&
+        (isStaff() || resource.data.uid == request.auth.uid);
+
+      allow create: if isActive() &&
+        request.resource.data.uid == request.auth.uid;
+
+      allow update, delete: if isStaff();
+    }
+
+    // ---------- Shared catalog (web + mobile) ----------
     match /nodes/{id} {
       allow read: if isActive();
       allow write: if isStaff();
     }
+
     match /questions/{id} {
       allow read: if isActive();
       allow write: if isStaff();
     }
-    match /imports/{id} {
-      allow read, write: if isStaff();
+
+    match /videos/{id} {
+      allow read: if isActive();
+      allow write: if isStaff();
     }
 
-    // ---------- student attempts ----------
-    match /attempts/{id} {
-      allow read: if isActive() && (resource.data.uid == request.auth.uid || isStaff());
-      allow create: if isActive() && request.resource.data.uid == request.auth.uid;
-      allow update, delete: if isActive() && resource.data.uid == request.auth.uid;
+    // Study materials (notes / PDFs / links) shown on the web app's chapter page
+    match /materials/{id} {
+      allow read: if isActive();
+      allow write: if isStaff();
     }
-    match /attemptDetails/{id} {
-      allow read: if isActive() && (resource.data.uid == request.auth.uid || isStaff());
-      allow create: if isActive() && request.resource.data.uid == request.auth.uid;
-      allow update, delete: if isActive() && resource.data.uid == request.auth.uid;
+
+    // Exam syllabi ("Exam Prep" tests): staff define them, students read the active ones.
+    match /examSyllabi/{id} {
+      allow read: if isActive() && (resource.data.status == 'active' || isStaff());
+      allow write: if isStaff();
+    }
+
+    // ---------- Leaderboard ----------
+    // Public ranking data (name + score only). Any active student can read the
+    // board; each student may only write their own entry; staff can manage all.
+    match /leaderboard/{entryId} {
+      allow read: if isActive();
+      allow create, update: if isActive() &&
+        (entryId == request.auth.uid || request.resource.data.uid == request.auth.uid);
+      allow delete: if isStaff();
+    }
+
+    // Weekly / monthly boards stored as leaderboard/{period}/entries/{uid}
+    match /leaderboard/{period}/entries/{entryId} {
+      allow read: if isActive();
+      allow create, update: if isActive() && entryId == request.auth.uid;
+      allow delete: if isStaff();
+    }
+
+    // ---------- Imports ----------
+    match /imports/{id} {
+      allow read, write: if isStaff();
     }
   }
 }

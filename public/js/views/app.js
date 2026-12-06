@@ -13,6 +13,8 @@ const ICONS = {
   historySvg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
   bookmarks: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
   wrong: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>`,
+  exams: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>`,
+  games: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="15" cy="13" r="1"/><circle cx="18" cy="11" r="1"/><rect x="2" y="6" width="20" height="12" rx="4"/></svg>`,
   admin: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
   more: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>`,
   sun: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`,
@@ -23,9 +25,11 @@ const ICONS = {
 
 const NAV = [
   { r: "home",        l: "Dashboard",   i: ICONS.home,        c: "#6366f1", f: "./home.js",        tab: 1, short: "Home" },
+  { r: "exams",       l: "Exam Prep",   i: ICONS.exams,       c: "#e11d48", f: "./exams.js",       tab: 1, short: "Exams" },
   { r: "custom",      l: "Custom Test", i: ICONS.custom,      c: "#ec4899", f: "./custom.js",      tab: 1, short: "Custom" },
-  { r: "leaderboard", l: "Leaderboard", i: ICONS.leaderboard, c: "#f59e0b", f: "./leaderboard.js", tab: 1, short: "Ranks" },
-  { r: "weak",        l: "Weak Topics", i: ICONS.weak,        c: "#10b981", f: "./weak.js",        tab: 1, short: "Weak" },
+  { r: "games",       l: "Games",       i: ICONS.games,       c: "#f97316", f: "./games.js",       tab: 1, short: "Games" },
+  { r: "leaderboard", l: "Leaderboard", i: ICONS.leaderboard, c: "#f59e0b", f: "./leaderboard.js" },
+  { r: "weak",        l: "Weak Topics", i: ICONS.weak,        c: "#10b981", f: "./weak.js" },
   { r: "history",     l: "History",     i: ICONS.historySvg,  c: "#3b82f6", f: "./history.js" },
   { r: "bookmarks",   l: "Bookmarks",   i: ICONS.bookmarks,   c: "#8b5cf6", f: "./marks.js" },
   { r: "wrong",       l: "Mistakes Bank",i: ICONS.wrong,      c: "#ef4444", f: "./marks.js" },

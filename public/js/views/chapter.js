@@ -42,7 +42,7 @@ function wire(root, node, total) {
     if (tab === "practice") {
       const kids = kidsOf(node.id);
       body.innerHTML = `<div class="stagger">${true ? `<div class="action-card" role="button" tabindex="0" data-quiz="${node.id}" style="margin-bottom:1.1rem">
-        <div class="ic" style="background:#e3f6ec;color:#0f9d58">🎯</div><div class="body"><div class="label">WHOLE ${esc((node.level || "chapter").toUpperCase())}</div><h3>${total ? `Practice all ${total} questions` : "Practice mixed questions"}</h3></div><div class="go">Start →</div></div>` : ""}</div>
+        <div class="ic" style="background:#e3f6ec;color:#0f9d58">🎯</div><div class="body"><div class="label">WHOLE ${esc((node.level || "chapter").toUpperCase())}</div><h3>${total ? `Practice all ${total} questions` : "Practice this chapter"}</h3></div><div class="go">Start →</div></div>` : ""}</div>
         ${kids.length ? `<h2 class="section-title">Practice by topic</h2><div class="bgrid">${kids.map((t, i) => `
           <button class="bcard" style="--i:${Math.min(i, 12)};--fg:#6366f1" data-quiz="${t.id}" >
             <span class="bcard-ic">▶</span><span class="bcard-n">${esc(t.name)}</span><span class="bcard-m">${t.qCount ? `${t.qCount} questions` : "Practice"}</span><span class="bcard-arrow">Start</span></button>`).join("")}</div>` : total ? "" : empty("📭", "No questions yet.")}`;

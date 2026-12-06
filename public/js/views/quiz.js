@@ -1,6 +1,8 @@
 // js/views/quiz.js — Practice mode (instant feedback) + Timed Test mode (countdown, palette, auto-submit)
 import { $, $$, esc, toast, fmtTime } from "../core/dom.js";
-import { getNode, kidsOf } from "../core/store.js";
+import { getNode, kidsOf, getQuestionCount } from "../core/store.js";
+import { MAX_Q, clampCount, lastCount, countPickerHTML, mountCountPicker } from "../core/countpick.js";
+import { getExamSyllabus, buildExamTest, examShares, sectionLabel } from "../core/exams.js";
 import { recordAttempt } from "../core/stats.js";
 import { pickQuestions, markSeen } from "../core/picks.js";
 import { db, doc, collection, getDocs, query, limit, setDoc, deleteDoc, writeBatch } from "../core/firebase.js";
@@ -32,6 +34,12 @@ export default async function () {
     session.key = key;
     session.startedAt = 0;
     session.needsStartPopup = true;
+  } else if (needsSetup(params)) {
+    // practice / syllabus test opened without a question count: ask for it first
+    stopTimer();
+    clearAdvanceTimer();
+    session = null;
+    return await setupView(params);
   } else if (!session || session.key !== key) {
     stopTimer();
     clearAdvanceTimer();
@@ -86,24 +94,91 @@ function announce(info) {
   }
 }
 
+/* ---------------- "how many questions?" step ---------------- */
+const needsSetup = (p) => (p.topic || p.exam || p.id) && !p.n;
+
+async function setupView(params) {
+  const topicId = params.topic || params.id;
+  let title, kind, pills = "", available = null, note = "", preset = null;
+
+  if (params.exam) {
+    const ex = await getExamSyllabus(params.exam);
+    if (!ex || ex.status === "archived") {
+      toast("That test is not available.", "warn");
+      location.hash = "#/exams";
+      return { html: "", mount() {} };
+    }
+    title = ex.name; kind = "Syllabus test";
+    if (ex.defaultCount) preset = clampCount(ex.defaultCount);
+    pills = examShares(ex).map(({ s, pct }) => `<span>${esc(sectionLabel(s))} ${pct}%</span>`).join("");
+    note = `<p class="muted" style="margin:.2rem 0 0">Every question comes from this syllabus only.</p>`;
+  } else {
+    const node = getNode(topicId);
+    title = params.name || node?.name || "Practice";
+    kind = node?.level ? `Practice · ${node.level}` : "Practice";
+    const q = node ? getQuestionCount(node.id) : 0;
+    available = q > 0 ? q : null;
+    if (available) pills = `<span>${available} questions available</span>`;
+  }
+
+  const start = preset || lastCount(20);
+  const html = `
+    <button class="back" id="qsBack">← Back</button>
+    <section class="bhead" style="--fg:#6366f1"><div class="bhead-ic">🎯</div>
+      <div class="bhead-t"><small>${esc(kind)}</small><h1>${esc(title)}</h1>
+        <div class="bhead-pills">${pills}</div></div></section>
+    ${note}
+    <h2 class="section-title">How many questions?</h2>
+    <div class="card" style="padding:1.1rem 1.2rem">${countPickerHTML({ id: "qsCount", value: start, available })}</div>
+    <div class="dock card-3d" style="position:static"><div><b id="qsN">${clampCount(start, available)}</b> questions<small class="muted"> · max ${MAX_Q}</small></div>
+      <button class="btn btn-3d" id="qsGo">Continue →</button></div>`;
+
+  return {
+    html,
+    mount: (root) => {
+      const picker = mountCountPicker(root, { id: "qsCount", onChange: (n) => { root.querySelector("#qsN").textContent = n; } });
+      root.querySelector("#qsBack").onclick = () => history.length > 1 ? history.back() : (location.hash = "#/home");
+      root.querySelector("#qsGo").onclick = () => {
+        const n = picker.get();
+        try { localStorage.setItem("qn", String(n)); } catch { /* ignore */ }
+        const base = location.hash.split("?")[0];
+        const q = new URLSearchParams(location.hash.split("?")[1] || "");
+        q.set("n", String(n));
+        if (params.id && !params.topic) { q.set("topic", params.id); q.delete("id"); }
+        location.hash = `${base}?${q.toString()}`;
+      };
+    },
+  };
+}
+
 async function startSession(params) {
   const uid = window.__ctx.user.uid;
   const requestedSec = Math.max(0, Number(params.timer || params.limitSec || 0) || 0);
+  const n = clampCount(params.n || 25);
 
   if (params.quick) {
-    const boards = kidsOf(null).map((b) => b.id);
-    const info = await pickQuestions(boards, 20, { uid });
-    if (!info.qs.length) {
-      toast("No questions found.", "warn");
-      location.hash = "#/home";
-      return;
-    }
-    announce(info);
-    session = newSession("practice", "Quick Drill", info.qs, requestedSec);
+    // Random questions from every board used to mix unrelated subjects. Choose a syllabus instead.
+    toast("Pick an exam syllabus so you only get questions from your own subjects.", "warn");
+    location.hash = "#/exams";
     return;
   }
 
-  const topicId = params.topic;
+  if (params.exam) {
+    const ex = await getExamSyllabus(params.exam);
+    if (!ex) { toast("That test no longer exists.", "warn"); location.hash = "#/exams"; return; }
+    const built = await buildExamTest(ex, n, { uid });
+    if (!built.qs.length) {
+      toast("No questions are available for this syllabus yet.", "warn");
+      location.hash = "#/exams";
+      return;
+    }
+    if (built.short) toast(`Only ${built.qs.length} questions exist for this syllabus right now.`, "warn");
+    try { localStorage.setItem("examTrack", ex.id); } catch { /* ignore */ }
+    session = newSession("practice", `${ex.short || ex.name} · Syllabus test`, built.qs, requestedSec);
+    return;
+  }
+
+  const topicId = params.topic || params.id;
   const name = params.name || getNode(topicId)?.name || "Practice";
   if (!topicId) {
     location.hash = "#/home";
@@ -111,7 +186,7 @@ async function startSession(params) {
   }
 
   // path contains the node itself, so this covers the node AND everything below it
-  const info = await pickQuestions([topicId], 25, { uid });
+  const info = await pickQuestions([topicId], n, { uid });
   if (!info.qs.length) {
     toast("No questions available there yet.", "warn");
     location.hash = "#/home";

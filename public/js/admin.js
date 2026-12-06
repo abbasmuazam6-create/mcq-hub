@@ -35,6 +35,7 @@ async function boot() {
   register("users",    () => import("./admin/views/users.js"));
   register("materials",() => import("./admin/views/materials.js"));
   register("videos",   () => import("./admin/views/videos.js"));
+  register("exams",    () => import("./admin/views/examsyllabi.js"));
 
   start({ mount: "#view" });
 }

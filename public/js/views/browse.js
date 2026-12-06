@@ -60,7 +60,7 @@ const empty = (e, t) => `<div class="st-empty"><div class="big">${e}</div><p>${t
 
 function modes(ch, total) {
   const m = [
-    ["quiz", "🎯", "#0f9d58", "#e3f6ec", "PRACTICE", total ? `All ${total} questions` : "Mixed questions"],
+    ["quiz", "🎯", "#0f9d58", "#e3f6ec", "PRACTICE", total ? `All ${total} questions` : "Questions from this chapter"],
     ["study", "📖", "#4338ca", "#eceafd", "STUDY", "Notes & materials"],
     ["videos", "🎬", "#d92d20", "#fdeceb", "WATCH", "Video lessons"],
   ].filter(Boolean);
