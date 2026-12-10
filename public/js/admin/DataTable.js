@@ -11,80 +11,89 @@ const DEFAULT_PAGE_SIZES = [15, 50, 100, 250, 500];
 const TABLE_STYLES = `
   <style id="dtStyles">
     .dt, .dt * { box-sizing: border-box; }
-    .dt .dt-toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: .4rem;
-      min-width: 0;
+    .dt .card { padding: .5rem .65rem; margin-bottom: .5rem; border-radius: 6px; box-shadow: none; }
+    .dt .dt-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; min-width: 0; }
+    .dt .dt-toolbar > * { min-width: 0; max-width: 100%; }
+    .dt .dt-toolbar input[type="search"], .dt .dt-toolbar select, .dt .dt-footer select {
+      font-size: .75rem; padding: .2rem .45rem; min-height: 26px; width: auto; margin: 0; border-radius: 5px;
     }
-    .dt .dt-toolbar > * {
-      min-width: 0;
-      max-width: 100%;
-    }
-    .dt .dt-scroll {
-      max-height: 65vh;
-      overflow: auto;
-      position: relative;
-      min-width: 0;
-    }
-    .dt .dt-table {
-      width: 100%;
-      border-collapse: separate;
-      border-spacing: 0;
-    }
+    .dt .btn { font-size: .72rem; padding: .2rem .55rem; min-height: 26px; line-height: 1.1; white-space: nowrap; border-radius: 5px; }
+    .dt .dt-bulkbar { margin-top: .35rem; gap: .3rem; font-size: .72rem; }
+    .dt .dt-scroll { max-height: calc(100vh - 250px); min-height: 160px; overflow: auto; position: relative; min-width: 0; border: 1px solid #e2e8f0; border-radius: 6px; }
+    .dark .dt .dt-scroll { border-color: #263044; }
+    .dt .dt-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .75rem; }
+    .dt .dt-table th, .dt .dt-table td { padding: .28rem .5rem !important; line-height: 1.3; vertical-align: middle; text-align: left; border-bottom: 1px solid #eef1f6; background: #fff; }
+    .dark .dt .dt-table th, .dark .dt .dt-table td { border-bottom-color: #1c2538; background: #0f1524; }
+    .dt .dt-table tbody tr:nth-child(even) td { background: #fafbfd; }
+    .dark .dt .dt-table tbody tr:nth-child(even) td { background: #121a2b; }
+    .dt .dt-table tbody tr:hover td { background: #eef2ff; }
+    .dark .dt .dt-table tbody tr:hover td { background: #1a2440; }
+    /* sticky header */
     .dt .dt-table thead th {
-      position: sticky;
-      top: 0;
-      z-index: 2;
-      background: var(--card-bg, var(--surface, #fff));
-      box-shadow: inset 0 -1px 0 var(--border, rgba(128, 128, 128, 0.25));
+      position: sticky; top: 0; z-index: 3; background: #e9edf4; color: #334155;
+      font-size: .68rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap;
+      border-bottom: 1px solid #cbd5e1;
     }
-    .dt .dt-footer {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: .5rem;
-      margin-top: .45rem;
-      min-width: 0;
+    .dark .dt .dt-table thead th { background: #1b2438; color: #cbd5e1; border-bottom-color: #2f3b55; }
+    .dt .dt-table thead th.sortable { cursor: pointer; user-select: none; }
+    .dt .dt-table thead th.sortable:hover { background: #dde3ee; }
+    .dark .dt .dt-table thead th.sortable:hover { background: #243050; }
+    .dt .dt-table thead th .dt-arrow { display: inline-block; margin-left: .25rem; opacity: .3; font-size: .7rem; }
+    .dt .dt-table thead th.sorted .dt-arrow { opacity: 1; color: #4f46e5; }
+    .dark .dt .dt-table thead th.sorted .dt-arrow { color: #a5b4fc; }
+    /* totals row: its own colour, always visible at the bottom of the list */
+    .dt .dt-table tfoot td {
+      position: sticky; bottom: 0; z-index: 3; background: #dbe4ff !important; color: #1e2a78;
+      font-weight: 700; border-top: 1px solid #a5b4fc; border-bottom: 0; white-space: nowrap;
     }
-    .dt .dt-footer-right {
-      display: inline-flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: .5rem;
-      min-width: 0;
-    }
-    .dt.dt-compact .card { padding: .55rem .75rem; margin-bottom: .55rem; }
-    .dt.dt-compact .dt-toolbar input[type="search"],
-    .dt.dt-compact .dt-toolbar select,
-    .dt.dt-compact .dt-footer select {
-      font-size: .78rem;
-      padding: .24rem .45rem;
-      min-height: 28px;
-      width: auto;
-    }
-    .dt.dt-compact .btn {
-      font-size: .75rem;
-      padding: .24rem .5rem;
-      min-height: 28px;
-      line-height: 1.15;
-      white-space: nowrap;
-    }
-    .dt.dt-compact .dt-bulkbar { margin-top: .4rem; gap: .35rem; font-size: .76rem; }
-    .dt.dt-compact .dt-table { font-size: .78rem; }
-    .dt.dt-compact .dt-table th,
-    .dt.dt-compact .dt-table td {
-      padding: .26rem .45rem !important;
-      line-height: 1.25;
-      vertical-align: middle;
-    }
-    .dt.dt-compact .dt-table tbody tr { height: 30px; }
-    .dt.dt-compact .badge { font-size: .68rem; padding: .1rem .36rem; }
-    .dt.dt-compact .dt-footer { font-size: .76rem; }
+    .dark .dt .dt-table tfoot td { background: #26306b !important; color: #e0e7ff; border-top-color: #4f5bd5; }
+    .dt .dt-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; margin-top: .35rem; min-width: 0; font-size: .72rem; }
+    .dt .dt-footer-right { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .45rem; min-width: 0; }
+    .dt .badge { font-size: .65rem; padding: .08rem .35rem; }
+    .dt .dt-empty { padding: 1rem; text-align: center; color: #64748b; font-size: .8rem; }
   </style>
 `;
+
+
+const NO_SORT = new Set(["actions", "_actions", "_act", ""]);
+const NO_SUM = /(order|rank|level|version|year|phone|^id$|Id$)/;
+const plain = (h) => String(h ?? "").replace(/<[^>]*>/g, " ").replace(/&[a-z#0-9]+;/gi, " ").replace(/\s+/g, " ").trim();
+
+function isSortable(c) {
+  if (c.type === "checkbox" || !c.key || NO_SORT.has(c.key) || !c.label) return false;
+  return true;
+}
+
+// The value used to sort a column: the raw field when it is simple, else the text the cell shows.
+function sortVal(c, r, dt) {
+  if (typeof c.sortBy === "function") return c.sortBy(r);
+  const v = r[c.key];
+  if (typeof v === "number") return v;
+  if (typeof v === "boolean") return v ? 1 : 0;
+  if (typeof v === "string") return v.toLowerCase();
+  if (v == null && c.render) {
+    const t = plain(c.render(r, dt));
+    const n = parseFloat(t.replace(/,/g, ""));
+    return /^-?[\d,.]+\s*\S{0,4}$/.test(t) && Number.isFinite(n) ? n : t.toLowerCase();
+  }
+  if (Array.isArray(v)) return v.join(" ").toLowerCase();
+  return String(v ?? "").toLowerCase();
+}
+
+function sumColumn(c, rows) {
+  if (c.total === false || c.type === "checkbox" || !c.key || NO_SORT.has(c.key) || NO_SUM.test(c.key)) return null;
+  if (c.total !== true && !rows.length) return null;
+  let sum = 0, seen = 0;
+  for (const r of rows) {
+    const v = r[c.key];
+    if (v == null || v === "") continue;
+    if (typeof v !== "number" || !Number.isFinite(v)) return null;
+    // timestamps are numbers too: do not add those up
+    if (v > 1e11 && c.total !== true) return null;
+    sum += v; seen++;
+  }
+  return seen ? sum : null;
+}
 
 function sanitizeSizes(list) {
   const arr = Array.isArray(list) ? list : DEFAULT_PAGE_SIZES;
@@ -280,12 +289,19 @@ export class DataTable {
     }
 
     if (this.sortKey) {
-      const dir = this.sortDir === "asc" ? 1 : -1;
-      rows.sort((a, b) => {
-        const av = a[this.sortKey], bv = b[this.sortKey];
-        if (typeof av === "number" && typeof bv === "number") return (av - bv) * dir;
-        return String(av ?? "").localeCompare(String(bv ?? "")) * dir;
-      });
+      const col = (this.config.columns || []).find((c) => c.key === this.sortKey);
+      if (col) {
+        const dir = this.sortDir === "asc" ? 1 : -1;
+        const keyed = rows.map((r) => [sortVal(col, r, this), r]);
+        keyed.sort((x, y) => {
+          const a = x[0], b = y[0];
+          if (typeof a === "number" && typeof b === "number") return (a - b) * dir;
+          if (typeof a === "number") return -1 * dir;
+          if (typeof b === "number") return 1 * dir;
+          return String(a).localeCompare(String(b), undefined, { numeric: true }) * dir;
+        });
+        rows = keyed.map((k) => k[1]);
+      }
     }
     return rows;
   }
@@ -301,6 +317,21 @@ export class DataTable {
     </span>`;
   }
 
+  _totalsRow(rows, cols) {
+    let labelled = false;
+    const cells = cols.map((c) => {
+      if (c.type === "checkbox") return `<td></td>`;
+      if (!labelled) {
+        labelled = true;
+        const n = rows.length, all = this.rows.length;
+        return `<td>Total: ${n.toLocaleString()} row${n === 1 ? "" : "s"}${n !== all ? ` <span style="font-weight:500;opacity:.75">of ${all.toLocaleString()}</span>` : ""}</td>`;
+      }
+      const sum = sumColumn(c, rows);
+      return `<td>${sum == null ? "" : sum.toLocaleString()}</td>`;
+    });
+    return `<tr>${cells.join("")}</tr>`;
+  }
+
   _tableHTML() {
     const rows = this._filtered();
     const start = (this.page - 1) * this.pageSize;
@@ -312,10 +343,9 @@ export class DataTable {
     const allSel = page.length > 0 && page.every((r) => this.sel.has(r[idKey]));
     const head = cols.map((c) => {
       if (c.type === "checkbox") return `<th><input type="checkbox" data-dt="all" ${allSel ? "checked" : ""}></th>`;
-      const sortable = c.sortable !== false && c.key;
-      return `<th class="${sortable ? "sortable" : ""}" data-dt-sort="${c.key || ""}">
-        ${esc(c.label || "")}${sortable && this.sortKey === c.key ? (this.sortDir === "asc" ? " ↑" : " ↓") : ""}
-      </th>`;
+      const sortable = isSortable(c) && c.key !== "qc";
+      const on = sortable && this.sortKey === c.key;
+      return `<th class="${sortable ? "sortable" : ""}${on ? " sorted" : ""}" data-dt-sort="${sortable ? c.key : ""}">${esc(c.label || "")}${sortable ? `<span class="dt-arrow">${on ? (this.sortDir === "asc" ? "▲" : "▼") : "↕"}</span>` : ""}</th>`;
     }).join("");
 
 const body = page.map((r) => {
@@ -335,6 +365,7 @@ const body = page.map((r) => {
     return `<table class="dt-table">
       <thead><tr>${head}</tr></thead>
       <tbody>${body}</tbody>
+      <tfoot>${this._totalsRow(rows, cols)}</tfoot>
     </table>`;
   }
 

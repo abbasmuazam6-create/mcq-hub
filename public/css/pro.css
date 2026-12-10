@@ -1,0 +1,161 @@
+/* css/pro.css — professional, compact, fast.  Loaded LAST on app.html and admin.html.
+   1) no decorative animation / blur / glow  (the big speed-up)
+   2) smaller type, controls, sidebar, lists
+   3) flat colours, small radii                                                          */
+
+/* ---------- 1. speed: switch off the decorative effects ---------- */
+html { scroll-behavior: auto !important; font-size: 14px; }
+*, *::before, *::after {
+  animation: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+/* …but keep real loading spinners moving */
+.modern-loader, .spinner, .loader, .fa-spin { animation: spin .8s linear infinite !important; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.card::before, .card::after, .board-card::before, .board-card::after,
+.kpi-card::before, .kpi-card::after, .hero-card::before, .hero-card::after,
+.btn::before, .btn::after, .bg-orbs, .orb { display: none !important; content: none !important; }
+
+*, *::before, *::after { transition-duration: .12s !important; transition-timing-function: ease !important; }
+.card:hover, .board-card:hover, .kpi-card:hover, .btn:hover, .btn:active, .nav-item:hover, .dh-tile:hover,
+.tile:hover, .stat:hover, .badge:hover, a:hover, button:hover {
+  transform: none !important;
+}
+.nav-item:hover .nav-icon svg, .tab-item:hover .tab-icon svg, .more-card:hover .more-icon svg { transform: none !important; }
+.tabbar .on i { transform: none !important; }
+.sk, .skeleton { background: var(--sk-base, #e2e8f0) !important; }
+
+/* ---------- 2. type + controls ---------- */
+body { font-size: 13px; line-height: 1.45; }
+h1 { font-size: 1.25rem !important; letter-spacing: 0 !important; }
+h2 { font-size: 1.05rem !important; }
+h3 { font-size: .92rem !important; }
+.font-display, h1, h2, h3, h4 { font-family: 'Inter', system-ui, sans-serif !important; font-weight: 700; }
+
+.card, .board-card, .kpi-card {
+  padding: 10px 12px !important; margin-bottom: 8px !important;
+  border-radius: 8px !important; box-shadow: none !important;
+}
+.card h2, .card h3 { margin-top: 0; margin-bottom: .4rem; }
+
+.btn {
+  padding: 5px 11px !important; font-size: .78rem !important; font-weight: 600 !important;
+  border-radius: 6px !important; box-shadow: none !important; min-height: 28px; gap: 5px !important;
+}
+.btn.sm, .btn.icon-btn { padding: 3px 8px !important; font-size: .72rem !important; min-height: 24px; }
+.btn.lg, .btn.big, .hero-cta { padding: 7px 14px !important; font-size: .82rem !important; border-radius: 6px !important; box-shadow: none !important; }
+.btn:hover:not(:disabled) { filter: brightness(1.06); box-shadow: none !important; }
+
+input, select, textarea {
+  padding: 5px 8px !important; font-size: .8rem !important; border-radius: 6px !important;
+  margin-top: 2px !important; min-height: 28px;
+}
+input[type=checkbox], input[type=radio] { min-height: 0; padding: 0 !important; transform: none !important; }
+input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 25%, transparent) !important; outline: 1px solid var(--brand) !important; }
+label { font-size: .75rem; }
+
+.badge { padding: 1px 6px !important; font-size: .65rem !important; border-radius: 4px !important; }
+
+table { font-size: .76rem !important; }
+th, td { padding: 4px 8px !important; }
+th { font-size: .66rem !important; }
+
+dialog, dialog#dlg { border-radius: 8px !important; box-shadow: 0 10px 30px rgba(0,0,0,.25) !important; }
+dialog::backdrop { background: rgba(15,23,42,.55) !important; }
+
+/* ---------- 3. student app: slim sidebar, tabs, hero ---------- */
+.shell { --w: 3.4rem !important; }
+.shell.pinned { --w: 12.5rem !important; }
+.shell:not(.pinned) .side:hover { width: 12.5rem !important; box-shadow: 6px 0 18px -10px rgba(0,0,0,.35) !important; }
+.side { padding: .6rem .4rem !important; gap: .6rem !important; }
+.side .brand { font-size: .95rem !important; }
+.nav-item { padding: .32rem .5rem !important; font-size: .78rem !important; gap: .5rem !important; border-radius: 6px !important; }
+.nav-item.on { box-shadow: none !important; }
+.nav-item.on .nav-icon { box-shadow: none !important; padding: 3px !important; border-radius: 6px !important; }
+.nav-icon svg, .tab-icon svg, .more-icon svg { width: 15px !important; height: 15px !important; }
+.me { padding: .3rem !important; }
+.av { width: 1.7rem !important; height: 1.7rem !important; font-size: .72rem !important; }
+
+.main { padding: 1rem 1.1rem 3rem !important; max-width: 70rem !important; }
+.hero-card { padding: .8rem 1rem !important; border-radius: 8px !important; box-shadow: none !important; background: #3730a3 !important; }
+.hero-card h1 { font-size: 1.1rem !important; }
+.hero-card p { font-size: .78rem !important; }
+.hero-cta { box-shadow: none !important; }
+
+.mtop { padding: .35rem .75rem !important; }
+.tabbar { padding: .2rem .3rem calc(.2rem + env(safe-area-inset-bottom)) !important; }
+.tabbar a, .tabbar button { font-size: .6rem !important; padding: .2rem 0 !important; border-radius: 6px !important; }
+.tabbar i { font-size: 1.05rem !important; }
+
+/* dashboard tiles / lists on the student side */
+.dh-tiles { gap: .5rem !important; }
+.dh-tile, .tile { padding: .6rem .7rem !important; border-radius: 8px !important; box-shadow: none !important; }
+.dh-tile h3, .tile h3 { font-size: .82rem !important; }
+.dh-tile p, .tile p, .tile small { font-size: .7rem !important; }
+
+/* ---------- 4. admin: flat, compact, no glass / gradients ---------- */
+:root { --sidebar-w: 200px; --topbar-h: 44px; }
+body { background: #f4f6fa; }
+html.dark body { background: #0b1020; }
+
+header.topbar { height: 44px !important; background: #fff !important; border-bottom: 1px solid #e2e8f0 !important; }
+html.dark header.topbar { background: #0f1524 !important; border-bottom-color: #1f2a40 !important; }
+.topbar-inner { padding-left: .75rem !important; padding-right: .75rem !important; }
+.topbar .brand-logo { width: 26px !important; height: 26px !important; border-radius: 6px !important; box-shadow: none !important; background: #4f46e5 !important; padding: 2px !important; }
+.topbar .brand-logo > div { border-radius: 4px !important; }
+.topbar .brand-logo-img { width: 18px !important; height: 18px !important; }
+.topbar .brand { font-size: .88rem !important; }
+.topbar .brand .bg-clip-text, .bg-clip-text { background: none !important; -webkit-text-fill-color: currentColor !important; color: #4f46e5 !important; }
+html.dark .bg-clip-text { color: #a5b4fc !important; }
+.topbar .brand-link span.uppercase { display: none; }
+.topbar button, .topbar .icon-btn { border-radius: 6px !important; }
+.topbar .icon-btn { width: 28px !important; height: 28px !important; }
+.topbar #who { padding: 2px 8px !important; font-size: .7rem !important; border-radius: 6px !important; }
+#clearCacheBtn, #logout { padding: 4px 9px !important; font-size: .7rem !important; border-radius: 6px !important; }
+
+.admin-shell { min-height: calc(100vh - 44px) !important; }
+.admin-sidebar, #adminSidebar {
+  width: 200px !important; padding: .6rem .5rem !important;
+  background: #fff !important; border-right: 1px solid #e2e8f0 !important;
+}
+html.dark .admin-sidebar, html.dark #adminSidebar { background: #0f1524 !important; border-right-color: #1f2a40 !important; }
+.admin-sidebar .sidebar-top { gap: .5rem !important; }
+.admin-sidebar .space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: .6rem !important; }
+.sidebar-label { font-size: .6rem !important; margin-bottom: .2rem !important; padding: 0 .5rem !important; }
+#nav a {
+  padding: .3rem .55rem !important; gap: .5rem !important; border-radius: 5px !important;
+  font-size: .76rem !important; font-weight: 500; transform: none !important;
+}
+#nav a i { font-size: .7rem !important; width: 14px !important; }
+#nav a:hover { background: #f1f5f9 !important; transform: none !important; }
+html.dark #nav a:hover { background: #172036 !important; }
+#nav a.active, #nav a[aria-current="page"] {
+  background: #e0e7ff !important; color: #3730a3 !important; box-shadow: none !important; font-weight: 600;
+}
+html.dark #nav a.active, html.dark #nav a[aria-current="page"] { background: #232e63 !important; color: #c7d2fe !important; }
+#nav .space-y-1 > :not([hidden]) ~ :not([hidden]), #nav.space-y-1 > :not([hidden]) ~ :not([hidden]) { margin-top: 1px !important; }
+.quick-link { padding: .22rem .5rem !important; font-size: .7rem !important; border-radius: 5px !important; }
+.sidebar-quick, .sidebar-foot { padding-top: .5rem !important; }
+.sidebar-foot > div { padding: .3rem .5rem !important; border-radius: 6px !important; }
+.sidebar-foot .animate-ping { display: none !important; }
+
+.admin-main, main.container { padding: .75rem 1rem !important; }
+.admin-main .card { background: #fff !important; border: 1px solid #e2e8f0 !important; }
+html.dark .admin-main .card { background: #0f1524 !important; border-color: #1f2a40 !important; }
+.admin-main .card.center { min-height: 30vh !important; }
+
+/* any plain admin table (not the DataTable) also gets a sticky header */
+.admin-main .tablewrap { max-height: calc(100vh - 220px); overflow: auto; }
+.admin-main .tablewrap table thead th { position: sticky; top: 0; z-index: 2; background: #e9edf4; color: #334155; }
+html.dark .admin-main .tablewrap table thead th { background: #1b2438; color: #cbd5e1; }
+
+/* admin stat tiles: flat */
+.admin-main [class*="rounded-2xl"], .admin-main [class*="rounded-3xl"], .admin-main [class*="rounded-xl"] { border-radius: 8px !important; }
+.admin-main [class*="shadow"] { box-shadow: none !important; }
+.admin-main [class*="bg-gradient"] { background-image: none !important; background-color: #4f46e5 !important; }
+
+/* admin forms inside dialogs stay readable */
+dialog#dlg { border: 1px solid #e2e8f0 !important; }
+dialog#dlg h2, dialog#dlg h3 { font-size: .95rem !important; }
