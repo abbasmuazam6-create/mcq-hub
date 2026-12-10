@@ -2,6 +2,7 @@
 import { db, doc, getDoc } from "../core/firebase.js";
 import { esc, fmtTime } from "../core/dom.js";
 import { getQuestionGraph } from "../core/graphs.js";
+import { prettyStatements } from "../core/mcq.js";
 import { renderGraph, destroyGraphs } from "../components/graph-view.js";
 
 const letters = "ABCDE";
@@ -104,7 +105,7 @@ function wire(root) {
     destroyGraphs(rlistEl);              // free charts from the previous filter
     rlistEl.innerHTML = list.map(({ q, i }) => `
       <div class="rq animate-fade-in" style="margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid var(--border-color);">
-        <div style="font-weight: 600; font-size: 1.02rem; line-height: 1.4; white-space: pre-line;"><b>Q${i + 1}.</b> ${esc(q.text)}</div>
+        <div style="font-weight: 600; font-size: 1.02rem; line-height: 1.4; white-space: pre-line;"><b>Q${i + 1}.</b> ${esc(prettyStatements(q.text))}</div>
         ${getQuestionGraph(q) ? `<div data-rgraph="${i}"></div>` : ""}
         <div class="opts shown" style="margin-top: 1rem; display: flex; flex-direction: column; gap: 8px;">
           ${q.options.map((o, k) => `

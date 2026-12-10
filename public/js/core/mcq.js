@@ -25,15 +25,39 @@ const OPT_REF_RE = new RegExp(
 const CONJ_RE = /\b(?:and|only|both)\b|[,&]/i;
 const BOTH_STMT_RE = /\b(?:both|neither|only)\b.{0,30}\bstatements?\b|\bstatements?\b.{0,30}\b(?:correct|incorrect|true|false)\b/i;
 
+// "Statement A / Statement B" (capital letter labels only, so "a statement a student made" is not caught)
+const STATEMENT_LETTER_RE = /\b[Ss]tatements?[\s\-–:]*\(?([A-E])\)?(?![A-Za-z0-9])/g;
+// lines that start with a single-letter label: "a) ...", "B. ...", "P: ..."
+const LINE_LABEL_RE = /(?:^|\n)[ \t]*\(?([A-Za-z])[).:][ \t]+\S/g;
+// short assertion–reason form:  "A: ...  R: ..."  /  "(A) ... (R) ..."
+const ASSERT_A_RE = /(?:^|[\s(])A\)?\s*[:–-]\s*\S/;
+const ASSERT_R_RE = /(?:^|[\s(])R\)?\s*[:–-]\s*\S/;
+const BULLET_RE = /(?:^|\n)[ \t]*[•▪●◦*\-–][ \t]+\S/g;
+const ORDINAL_OPT_RE = /\b(?:first|second|third|fourth)\b|\bboth\b/i;
+
 export function detectDoubleMCQ(q = {}) {
   const text = String(q.text || "");
   const options = (Array.isArray(q.options) ? q.options : []).map((o) => String(o ?? "").trim());
 
   if (/\bassertion\b/i.test(text) && /\breason\b/i.test(text)) return true;
+  if (ASSERT_A_RE.test(text) && ASSERT_R_RE.test(text) && options.some((o) => /\b(?:both|reason|explains?)\b/i.test(o))) return true;
 
   const labels = new Set();
   for (const m of text.matchAll(STATEMENT_RE)) labels.add(m[1].toLowerCase());
   if (labels.size >= 2) return true;
+
+  const letterLabels = new Set();
+  for (const m of text.matchAll(STATEMENT_LETTER_RE)) letterLabels.add(m[1]);
+  if (letterLabels.size >= 2) return true;
+
+  // a lettered list written inside the question text (the real options are separate)
+  const lineLabels = new Set();
+  for (const m of text.matchAll(LINE_LABEL_RE)) lineLabels.add(m[1].toLowerCase());
+  if (lineLabels.size >= 2) return true;
+
+  // bullet-point statements: "Which statement is true?" + 2 or more bullets
+  if (/\bstatements?\b/i.test(text) && (text.match(BULLET_RE) || []).length >= 2) return true;
+  if ((text.match(BULLET_RE) || []).length >= 2 && options.filter((o) => ORDINAL_OPT_RE.test(o)).length >= 2) return true;
 
   const items = new Set();
   for (const m of text.matchAll(ITEM_RE)) items.add(m[1].toLowerCase());
@@ -43,6 +67,21 @@ export function detectDoubleMCQ(q = {}) {
     (o) => (OPT_REF_RE.test(o) && CONJ_RE.test(o)) || BOTH_STMT_RE.test(o)
   );
   return refOpts.length >= 2;
+}
+
+/**
+ * Puts each statement on its own line so students can read them
+ * ("Statement I: ... Statement II: ..." and "(i) ... (ii) ..." written on one line).
+ * Text that already has line breaks is left alone.
+ */
+export function prettyStatements(text) {
+  const t = String(text || "");
+  if (t.includes("\n") || !detectDoubleMCQ({ text: t, options: ["Both 1 and 2", "Only 1", "x", "y"] })) return t;
+  return t
+    .replace(/(?<=\S)\s+(?=[Ss]tatements?[\s\-–:]*\(?(?:\d+|[IVXivx]{1,3}|[A-E])\)?\s*[:.\-–)])/g, "\n")
+    .replace(/(?<=\S)\s+(?=(?:Assertion|Reason)\b)/g, "\n")
+    .replace(/(?<=[.:;?]\s*)\s(?=\(?(?:iv|v|i{1,3})\)\s)/gi, "\n")
+    .replace(/(?<=[.:;?])\s+(?=\([1-4]\)\s)/g, "\n");
 }
 
 // What the UI should show. A manual override (doubleManual) wins; otherwise we

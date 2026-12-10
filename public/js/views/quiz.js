@@ -6,6 +6,7 @@ import { getExamSyllabus, buildExamTest, examShares, sectionLabel } from "../cor
 import { recordAttempt } from "../core/stats.js";
 import { pickQuestions, markSeen } from "../core/picks.js";
 import { getQuestionGraph } from "../core/graphs.js";
+import { isDoubleQuestion, prettyStatements } from "../core/mcq.js";
 import { renderGraph, destroyGraphs } from "../components/graph-view.js";
 import { db, doc, collection, getDocs, query, limit, setDoc, deleteDoc, writeBatch } from "../core/firebase.js";
 
@@ -567,7 +568,8 @@ function renderQuiz() {
         <button class="icon ${marks.bm.has(q.id) ? "on" : ""}" data-act="bm" title="Bookmark" aria-label="Bookmark">★</button>
       </div>
       <div class="progress"><i style="width:${((s.idx + (shown || (test && ch !== undefined) ? 1 : 0)) / s.qs.length) * 100}%"></i></div>
-      <h3 class="qtext" style="white-space:pre-line">${esc(q.text)}</h3>
+      ${isDoubleQuestion(q) ? `<span class="badge warn" style="display:inline-block;margin-bottom:.4rem">Statement question</span>` : ""}
+      <h3 class="qtext" style="white-space:pre-line">${esc(prettyStatements(q.text))}</h3>
       ${getQuestionGraph(q) ? `<div class="qgraph" data-qgraph></div>` : ""}
       <div class="opts ${shown ? "shown" : ""}">${opts}</div>
       ${shown ? `<div class="expl ${ch === q.correct ? "ok" : "bad"} animate-slide-up">
