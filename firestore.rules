@@ -93,8 +93,9 @@ service cloud.firestore {
             .hasOnly(['name'])
         );
 
-      // students may delete their own profile (account deletion); staff can too
-      allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      // Active students may delete their own profile (account deletion). A suspended
+      // student must not: they could delete it and sign up again as active.
+      allow delete: if isAdmin() || isOwnerActive(uid);
     }
 
     // ---------- Per-user data: web app ----------
