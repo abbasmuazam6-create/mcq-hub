@@ -11,11 +11,11 @@
 
 import {
   db, collection, doc, deleteDoc, writeBatch,
-  query, where, getDocs,
 } from "../../core/firebase.js";
 import { esc, toast } from "../../core/dom.js";
 import { kidsOf, getNode, invalidateSyllabus, getSyllabus } from "../../core/store.js";
 import { bumpCacheVersion } from "../../core/cache.js";
+import { nodeUsage } from "./usage.js";
 
 const LEVELS = ["board", "class", "subject", "chapter", "topic"];
 const LABEL = { board: "Board", class: "Class", subject: "Subject", chapter: "Chapter", topic: "Topic" };
@@ -155,11 +155,9 @@ async function openDelete(dlg, node, onDone) {
   const kids = kidsOf(node.id);
   const hasKids = kids.length > 0;
 
-  let questionCount = 0;
-  try {
-    const snap = await getDocs(query(collection(db, "questions"), where("nodeId", "==", node.id)));
-    questionCount = snap.size;
-  } catch { /* ignore */ }
+  let usage;
+  try { usage = await nodeUsage(node.id); }
+  catch (e) { return toast("Could not check what is inside it, so nothing was deleted: " + e.message, "bad"); }
 
   dlg.style.minWidth = "min(92vw, 420px)";
   dlg.style.maxWidth = "min(94vw, 480px)";
@@ -182,15 +180,15 @@ async function openDelete(dlg, node, onDone) {
     return;
   }
 
-  if (questionCount > 0) {
+  if (usage.total > 0) {
     dlg.innerHTML = `
       <div class="card">
         <h2 style="margin:0 0 .75rem">Can't delete</h2>
         <p style="margin:0 0 .5rem">
-          <b>${esc(node.name)}</b> has <b>${questionCount}</b> question${questionCount === 1 ? "" : "s"}.
+          <b>${esc(node.name)}</b> still has <b>${esc(usage.text)}</b>.
         </p>
         <p style="margin:0 0 .75rem;font-size:.85rem;color:var(--muted)">
-          Delete or move its questions first.
+          Delete or move them first. To take it away from students now, edit it and untick "Visible to students".
         </p>
         <div class="row">
           <button class="btn ghost" type="button" onclick="document.getElementById('dlg').close()">Close</button>

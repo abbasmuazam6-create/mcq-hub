@@ -7,6 +7,7 @@ import {
   query, where, getDocs,
 } from "../../core/firebase.js";
 import { esc, toast } from "../../core/dom.js";
+import { nodeUsage } from "../nodes/usage.js";
 import { kidsOf, getNode, invalidateSyllabus, getSyllabus } from "../../core/store.js";
 import { bumpCacheVersion } from "../../core/cache.js";
 import { countHTML, peekCount } from "../../core/counts.js";
@@ -127,16 +128,21 @@ async function setActive(ids, active) {
 }
 
 async function deleteMany(ids) {
+  let done = 0;
   for (const id of ids) {
     const n = getNode(id);
     if (!n) continue;
     if (kidsOf(id).length) { toast(`"${n.name}" still has children — skip.`, "warn"); continue; }
-    const cnt = (await getDocs(query(collection(db, "questions"), where("nodeId", "==", id)))).size;
-    if (cnt) { toast(`"${n.name}" still has ${cnt} question(s) — skip.`, "warn"); continue; }
+    let usage;
+    try { usage = await nodeUsage(id); }
+    catch (e) { toast(`"${n.name}" was not deleted: ${e.message}`, "bad"); continue; }
+    if (usage.total) { toast(`"${n.name}" still has ${usage.text} — skip.`, "warn"); continue; }
     await deleteDoc(doc(db, "nodes", id));
+    done++;
   }
+  if (!done) return;
   await afterWrite();
-  toast("Deleted", "ok");
+  toast(`${done} deleted`, "ok");
 }
 
 async function afterWrite() {

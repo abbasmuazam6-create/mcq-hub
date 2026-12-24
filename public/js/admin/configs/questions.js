@@ -1,7 +1,7 @@
 // js/admin/configs/questions.js
 // Question table config + Quick Add / Edit dialog + Bulk Paste with live preview.
 import {
-  db, doc, collection, writeBatch, increment, updateDoc,
+  db, doc, collection, writeBatch, increment, updateDoc, deleteField,
 } from "../../core/firebase.js";
 import { esc, toast } from "../../core/dom.js";
 import { getNode, invalidateQuestions } from "../../core/store.js";
@@ -11,33 +11,17 @@ import {
   LETTERS, detectDoubleMCQ, isDoubleQuestion, parseMCQText, isReady,
 } from "../../core/mcq.js";
 import { mountGraphPicker } from "../../components/graph-picker.js";
-import { attachGraphToQuestion } from "../../core/graphs.js";
+import { attachGraphToQuestion, getQuestionGraph, hasGraph, LEGACY_GRAPH_KEYS } from "../../core/graphs.js";
 
 const bust = (id) => { invalidateQuestions(id); clearCounts(); };
 
-function hasGraph(q) {
-  return Boolean(q?.chart || q?.graph_svg || q?.graph_url);
-}
-
-function graphPayload(q) {
-  if (!hasGraph(q)) {
-    return {
-      graphId: null,
-      graphUrl: "",
-      graphSvg: "",
-      chart: null,
-      graphAlt: "",
-      graphCaption: "",
-    };
-  }
-  return {
-    graphId: q.graph_id || null,
-    graphUrl: q.graph_url || "",
-    graphSvg: q.graph_svg || "",
-    chart: q.chart || null,
-    graphAlt: q.graph_alt || "",
-    graphCaption: q.graph_caption || "",
-  };
+// One field holds the diagram: question.graph. Older field names are removed on save.
+function graphPayload(q, isNew) {
+  const graph = getQuestionGraph(q);
+  if (isNew) return graph ? { graph } : {};
+  const out = { graph: graph || deleteField() };
+  LEGACY_GRAPH_KEYS.forEach((k) => { out[k] = deleteField(); });
+  return out;
 }
 
 export function makeQuestionsConfig({ scopeId, scopeLevel }) {
@@ -334,7 +318,7 @@ D) Quetta" class="${FIELD} font-mono"></textarea>
       status: f.get("status"),
       isDouble: checked,
       doubleManual: checked !== auto,       // only "manual" when it disagrees with the detector
-      ...graphPayload(draftQuestion),
+      ...graphPayload(draftQuestion, !row),
       updatedAt: Date.now(),
       reviewedAt: Date.now(),
     };

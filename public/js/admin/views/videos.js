@@ -20,7 +20,7 @@ function render() {
       <p class="muted" style="margin:0 0 .75rem">
         Pick a chapter or topic, then use <b>+ Add video</b>.
       </p>
-      <div class="grid4" id="vidPk">${pickerHTML("chapter")}</div>
+      <div class="grid4" id="vidPk">${pickerHTML("topic")}</div>
     </div>
     <div id="vidHost"></div>`;
 }
@@ -51,10 +51,10 @@ async function wire(root) {
   wireEdit();
 
   mountPicker($("#vidPk", root), {
-    stopAt: "chapter",
+    stopAt: "topic",
     persistKey: "vidPick",
     onSelect: async ({ nodeId, level }) => {
-      if (!nodeId) { currentScope = null; return; }
+      if (!nodeId || !["chapter", "topic"].includes(level)) { currentScope = null; dt.setRows([]); dt.render(); return; }
       currentScope = { scopeId: nodeId, scopeLevel: level };
       await loadTable(currentScope);
     },

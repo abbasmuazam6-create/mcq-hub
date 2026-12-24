@@ -1,11 +1,14 @@
 // js/views/home.js — Modernized dashboard with flat moving-animation welcome banner, 3D buttons/cards, and refined dark mode
-import { db, collection, getDocs, query, where } from "../core/firebase.js";
+import { db, collection, getDocs } from "../core/firebase.js";
 import { esc, fmtDate } from "../core/dom.js";
 import { getSyllabus, kidsOf, getNode } from "../core/store.js";
 import { getWeakTopics, getLeaderboard } from "../core/stats.js";
 import { qnHTML, hydrate } from "../core/qcount.js";
+import { getProgress } from "../core/progress.js";
+import { dailyTasks, getGoal } from "../core/daily.js";
+import { isSaved } from "../core/bookmarks.js";
+import { taskListHTML } from "./today.js";
 
-const GOAL = 20;
 const DAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 const dn = (ms) => Math.floor((ms - new Date(ms).getTimezoneOffset() * 60000) / 864e5);
 
@@ -35,10 +38,10 @@ async function render() {
   const uid = window.__ctx.user.uid;
   const name = (window.__ctx.profile.name || "").split(" ")[0] || "there";
   const lastTopic = (() => { try { return getNode(JSON.parse(localStorage.getItem("sel") || "{}").lastTopic); } catch { return null; } })();
-  const size = (c) => getDocs(collection(db, "users", uid, c)).then((s) => s.size).catch(() => 0);
-  const [att, wrong, bm, weakAll, lb] = await Promise.all([
-    getDocs(query(collection(db, "attempts"), where("uid", "==", uid))).then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() }))).catch(() => []),
-    size("wrong"), size("bookmarks"),
+  const GOAL = getGoal(uid);
+  const [{ attempts: att, mistakes: wrong }, bm, weakAll, lb] = await Promise.all([
+    getProgress(uid).catch(() => ({ attempts: [], mistakes: 0 })),
+    getDocs(collection(db, "users", uid, "bookmarks")).then((s) => s.docs.filter((d) => isSaved(d.data())).length).catch(() => 0),
     getWeakTopics(uid).catch(() => []), getLeaderboard("week").catch(() => []),
   ]);
 
@@ -57,12 +60,15 @@ async function render() {
   const myRank = lb.findIndex((r) => r.id === uid);
   const max = Math.max(1, ...per), boards = kidsOf(null);
 
+  const plan = dailyTasks({ attempts: att, mistakes: wrong, goal: GOAL });
   const track = localStorage.getItem("examTrack");
   const tiles = [
+    tile("#/labs", "🔬", "Virtual Labs", "Walk inside a cell or a physics lab", "#0891b2"),
     tile("#/exams", "🎓", "Exam Prep", "Syllabus tests for your exam", "#e11d48"),
     tile("#/custom", "🧩", "Custom Test", "Pick chapters and topics", "#ec4899"),
     tile("#boards", "📚", "Practice by Board", "Subject → chapter → topic", "#6366f1", "", "boards"),
     tile("#/games", "🎮", "Games", "Endless brain games", "#f97316"),
+    tile("#/calculator", "🧮", "Calculator", "Scientific, with history", "#0891b2"),
     tile("#/wrong", "🎯", "Mistakes", wrong ? "Review and fix them" : "Nothing to review", "#ef4444", wrong || ""),
     tile("#/bookmarks", "★", "Bookmarks", bm ? "Your saved questions" : "Tap ★ in a quiz", "#8b5cf6", bm || ""),
     tile("#/weak", "📉", "Weak Topics", "Where to focus next", "#10b981"),
@@ -99,6 +105,9 @@ async function render() {
         </div>
       </div>
     </section>
+
+    <section class="card home-today"><div class="home-today-h"><h2>Today's tasks</h2><a href="#/today">${plan.allDone ? "All done" : `${plan.completed} of ${plan.total} done`}</a></div>
+      ${taskListHTML(plan.tasks)}</section>
 
     <h2 class="font-display font-extrabold text-xl mb-3 text-slate-900 dark:text-slate-100">What would you like to do?</h2>
     <div class="dh-tiles">${tiles}</div>

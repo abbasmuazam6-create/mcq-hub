@@ -6,6 +6,9 @@ import { getExamSyllabus, buildExamTest, examShares, sectionLabel } from "../cor
 import { recordAttempt } from "../core/stats.js";
 import { pickQuestions, markSeen } from "../core/picks.js";
 import { getQuestionGraph } from "../core/graphs.js";
+import { isSaved, saveBookmark, removeBookmark } from "../core/bookmarks.js";
+import { feedback } from "../core/feedback.js";
+import { clearProgress } from "../core/progress.js";
 import { isDoubleQuestion, prettyStatements } from "../core/mcq.js";
 import { renderGraph, destroyGraphs } from "../components/graph-view.js";
 import { db, doc, collection, getDocs, query, limit, setDoc, deleteDoc, writeBatch } from "../core/firebase.js";
@@ -80,7 +83,7 @@ async function ensureMarksLoaded() {
       getDocs(query(collection(db, "users", uid, "bookmarks"), limit(300))),
       getDocs(query(collection(db, "users", uid, "wrong"), limit(300))),
     ]);
-    bmSnap.forEach((d) => marks.bm.set(d.id, d.data()));
+    bmSnap.forEach((d) => { if (isSaved(d.data())) marks.bm.set(d.id, d.data()); });
     wrongSnap.forEach((d) => marks.wrong.set(d.id, d.data()));
   } catch (e) {
     console.warn("[quiz marks]", e);
@@ -581,6 +584,7 @@ function renderQuiz() {
 
 function triggerAnswerFeedback(root, chosenIdx, correctIdx) {
   const isRight = chosenIdx === correctIdx;
+  feedback(isRight ? "correct" : "wrong");
   const correctBtn = root.querySelector(`[data-opt="${correctIdx}"]`);
   const wrongBtn = !isRight ? root.querySelector(`[data-opt="${chosenIdx}"]`) : null;
 
@@ -664,14 +668,13 @@ function mountQuiz(root) {
     if (!session) return;
     const q = session.qs[session.idx];
     const uid = window.__ctx.user.uid;
-    const ref = doc(db, "users", uid, "bookmarks", q.id);
     if (marks.bm.has(q.id)) {
       marks.bm.delete(q.id);
-      deleteDoc(ref).catch(() => {});
+      removeBookmark(uid, q.id).catch(() => {});
     } else {
       const snap = snapOf(q);
       marks.bm.set(q.id, snap);
-      setDoc(ref, snap).catch(() => {});
+      saveBookmark(uid, q.id, snap).catch(() => {});
     }
     rerender(root, true);
   });
@@ -810,6 +813,7 @@ async function finish() {
     const sum = {
       uid,
       mode: s.mode,
+      kind: s.kind || "",
       title: s.title,
       total,
       correct: c,
@@ -823,7 +827,9 @@ async function finish() {
     const ref = doc(collection(db, "attempts"));
     const b = writeBatch(db);
     b.set(ref, sum);
-    b.set(doc(db, "attemptDetails", ref.id), { uid, qs });
+    // a record may not pass 1 MB: very long tests with many drawings are stored without the drawings
+    const slim = JSON.stringify(qs).length > 800_000 ? qs.map(({ graph, ...q }) => q) : qs;
+    b.set(doc(db, "attemptDetails", ref.id), { uid, qs: slim });
     try {
       await b.commit();
     } catch (e) {
@@ -843,6 +849,8 @@ async function finish() {
     markSeen(uid, shownQs.map((q) => q.id)).catch(() => {});
 
     window.__lastResult = { id: ref.id, ...sum, qs };
+    window.__justFinished = ref.id;
+    clearProgress();
     recordAttempt(sum, qs).catch(() => {});
     session = null;
     location.hash = "#/result/" + ref.id;

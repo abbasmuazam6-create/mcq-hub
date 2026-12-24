@@ -3,9 +3,14 @@ import { $, $$, esc } from "../core/dom.js";
 import { start, register } from "../core/router.js";
 import { getSyllabus } from "../core/store.js";
 import { requireUser, logout } from "../common.js";
+import { refreshBadge } from "../core/messages.js";
 
 // Clean vector icons for navigation and board cards
 const ICONS = {
+  labs: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.6 18.2A2 2 0 0 0 6.3 21h11.4a2 2 0 0 0 1.7-2.8L14 9V3M7.5 15h9"/></svg>`,
+  today: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8.5 15l2.5 2.5 4.5-5"/></svg>`,
+  inbox: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>`,
+  calculator: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15v3M8 18.5h4"/></svg>`,
   home: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>`,
   custom: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>`,
   leaderboard: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>`,
@@ -26,9 +31,13 @@ const ICONS = {
 
 const NAV = [
   { r: "home",        l: "Dashboard",   i: ICONS.home,        c: "#6366f1", f: "./home.js",        tab: 1, short: "Home" },
+  { r: "today",       l: "Today",       i: ICONS.today,       c: "#0f9d58", f: "./today.js",       tab: 1, short: "Today" },
+  { r: "labs",        l: "Virtual Labs", i: ICONS.labs,       c: "#0891b2", f: "./labs.js",        tab: 1, short: "Labs" },
   { r: "exams",       l: "Exam Prep",   i: ICONS.exams,       c: "#e11d48", f: "./exams.js",       tab: 1, short: "Exams" },
-  { r: "custom",      l: "Custom Test", i: ICONS.custom,      c: "#ec4899", f: "./custom.js",      tab: 1, short: "Custom" },
-  { r: "games",       l: "Games",       i: ICONS.games,       c: "#f97316", f: "./games.js",       tab: 1, short: "Games" },
+  { r: "custom",      l: "Custom Test", i: ICONS.custom,      c: "#ec4899", f: "./custom.js" },
+  { r: "games",       l: "Games",       i: ICONS.games,       c: "#f97316", f: "./games.js" },
+  { r: "calculator",  l: "Calculator",  i: ICONS.calculator,  c: "#0891b2", f: "./calculator.js" },
+  { r: "inbox",       l: "Messages",    i: ICONS.inbox,       c: "#4338ca", f: "./inbox.js", badge: 1 },
   { r: "leaderboard", l: "Leaderboard", i: ICONS.leaderboard, c: "#f59e0b", f: "./leaderboard.js" },
   { r: "weak",        l: "Weak Topics", i: ICONS.weak,        c: "#10b981", f: "./weak.js" },
   { r: "history",     l: "History",     i: ICONS.historySvg,  c: "#3b82f6", f: "./history.js" },
@@ -71,7 +80,7 @@ function buildNav() {
   $("#nav").innerHTML = NAV.map((n, idx) => `
     <a href="#/${n.r}" data-r="${n.r}" title="${n.l}" class="nav-item" style="--accent:${n.c}; --i:${idx}">
       <span class="nav-icon">${n.i}</span>
-      <span class="lbl">${n.l}</span>
+      <span class="lbl">${n.l}</span>${n.badge ? `<span data-inbox-badge hidden></span>` : ""}
       <span class="nav-glow"></span>
     </a>`).join("")
     + `<a href="admin.html" data-admin hidden title="Admin" class="nav-item" style="--accent:#14b8a6; --i:${NAV.length}">
@@ -96,7 +105,7 @@ function buildNav() {
       ${NAV.filter((n) => !n.tab).map((n, idx) => `
         <a href="#/${n.r}" data-r="${n.r}" class="more-card" style="--accent:${n.c}; --i:${idx}">
           <span class="more-icon">${n.i}</span>
-          <span>${n.l}</span>
+          <span>${n.l}</span>${n.badge ? `<span data-inbox-badge hidden></span>` : ""}
         </a>`).join("")}
       <a href="admin.html" data-admin hidden class="more-card" style="--accent:#14b8a6; --i:4">
         <span class="more-icon">${ICONS.admin}</span>
@@ -162,6 +171,8 @@ async function boot() {
   }
 
   [...NAV.map((n) => [n.r, n.f]), ...HIDDEN].forEach(([r, f]) => register(r, () => import(f)));
+
+  refreshBadge(ctx.user.uid);
 
   start({
     mount: "#view",

@@ -1,6 +1,6 @@
 // js/core/stats.js — per-topic stats (weak topics) and leaderboard.
 // Writes: users/{uid}/stats/summary  and  leaderboard/{uid}   Reads: leaderboard (all signed-in users)
-import { db, doc, getDoc, setDoc, collection, getDocs, query, orderBy, limit } from "./firebase.js";
+import { db, doc, getDoc, setDoc, increment, collection, getDocs, query, orderBy, limit } from "./firebase.js";
 
 export const weekKey = (d = new Date()) => {
   const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7));   // Monday
@@ -13,24 +13,26 @@ export async function recordAttempt(sum, qs) {
   const ctx = window.__ctx, uid = ctx.user.uid;
   try {
     const ref = doc(db, "users", uid, "stats", "summary");
-    const snap = await getDoc(ref);
-    const topics = (snap.exists() && snap.data().topics) || {};
+    const add = {};
     for (const q of qs) {
       if (q.chosen < 0 || !q.nodeId) continue;
-      const t = topics[q.nodeId] || (topics[q.nodeId] = { c: 0, t: 0 });
+      const t = add[q.nodeId] || (add[q.nodeId] = { c: 0, t: 0 });
       t.t++; if (q.chosen === q.correct) t.c++;
     }
-    await setDoc(ref, { topics, updatedAt: Date.now() });
+    // Add to the counters instead of replacing the record, so a result saved on the
+    // phone at the same moment is never lost.
+    const topics = Object.fromEntries(Object.entries(add).map(([id, t]) => [id, { c: increment(t.c), t: increment(t.t) }]));
+    if (Object.keys(topics).length) await setDoc(ref, { topics, updatedAt: Date.now() }, { merge: true });
   } catch (e) { console.warn("[stats] topics", e.message); }
   try {
     const ref = doc(db, "leaderboard", uid);
     const snap = await getDoc(ref), d = snap.exists() ? snap.data() : {};
     const wk = weekKey(), pts = sum.correct * 10;
     await setDoc(ref, {
-      name: ctx.profile.name || "Student", points: (d.points || 0) + pts,
-      correct: (d.correct || 0) + sum.correct, answered: (d.answered || 0) + sum.correct + sum.wrong,
-      tests: (d.tests || 0) + 1, weekKey: wk, weekPoints: (d.weekKey === wk ? d.weekPoints || 0 : 0) + pts, updatedAt: Date.now(),
-    });
+      name: ctx.profile.name || "Student", points: increment(pts),
+      correct: increment(sum.correct), answered: increment(sum.correct + sum.wrong),
+      tests: increment(1), weekKey: wk, weekPoints: d.weekKey === wk ? increment(pts) : pts, updatedAt: Date.now(),
+    }, { merge: true });
     cache.clear();
   } catch (e) { console.warn("[stats] leaderboard", e.message); }
 }

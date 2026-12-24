@@ -10,7 +10,7 @@ import {
   db, doc, getDoc, setDoc, collection, query, where, orderBy, limit, getDocs,
 } from "./firebase.js";
 import { shuffle } from "./dom.js";
-import { getQuestionsUnder } from "./store.js";
+import { getQuestionsUnder, isNodeVisible } from "./store.js";
 import { getQuestionGraph } from "./graphs.js";
 
 const SEEN_CAP = 6000;                 // remember the last 6000 questions per student
@@ -93,8 +93,11 @@ export async function pickQuestions(nodeIds, n, { uid } = {}) {
   const seen = uid ? await loadSeen(uid) : new Map();
   const W = Math.min(200, Math.max(60, n * 3));
   const cand = new Map();
+  let scanned = 0;
+  // skip questions that sit under a hidden chapter
+  const add = (docs) => docs.forEach((d) => { scanned++; const q = shape(d); if (isNodeVisible(q.nodeId)) cand.set(d.id, q); });
   const unseenCount = () => { let c = 0; for (const k of cand.keys()) if (!seen.has(k)) c++; return c; };
-  const enough = () => unseenCount() >= n * 2 || cand.size >= SCAN_CAP;
+  const enough = () => unseenCount() >= n * 2 || scanned >= SCAN_CAP;
 
   try {
     const col = collection(db, "questions");
@@ -105,7 +108,7 @@ export async function pickQuestions(nodeIds, n, { uid } = {}) {
     let cursor = r, op = ">=", stop = false;
     for (;;) {
       const s = await getDocs(query(col, ...base, where("rand", op, cursor), orderBy("rand"), limit(W)));
-      s.docs.forEach((d) => cand.set(d.id, shape(d)));
+      add(s.docs);
       if (s.size < W) break;
       cursor = s.docs[s.docs.length - 1].data().rand; op = ">";
       if (enough()) { stop = true; break; }
@@ -115,7 +118,7 @@ export async function pickQuestions(nodeIds, n, { uid } = {}) {
       cursor = -1;
       for (;;) {
         const s = await getDocs(query(col, ...base, where("rand", ">", cursor), where("rand", "<", r), orderBy("rand"), limit(W)));
-        s.docs.forEach((d) => cand.set(d.id, shape(d)));
+        add(s.docs);
         if (s.size < W) break;
         cursor = s.docs[s.docs.length - 1].data().rand;
         if (enough()) break;

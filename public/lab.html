@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0b1424">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="assets/images/logo.png">
+  <title>Virtual lab · Topper Hub</title>
+  <link rel="stylesheet" href="css/lab.css?v=1">
+</head>
+<body>
+  <main id="lab">
+    <div id="stage"></div>
+    <header class="top">
+      <button type="button" id="back" aria-label="Leave the lab">✕</button>
+      <h1 id="title">Virtual lab</h1>
+      <button type="button" id="sound" aria-pressed="true">Sound on</button>
+    </header>
+    <div id="goal" role="status"></div>
+    <div id="arrow" hidden aria-hidden="true"><i>▲</i><span></span></div>
+    <button type="button" id="use" class="lab-btn" hidden></button>
+    <div id="stick" aria-hidden="true"><div id="knob"></div></div>
+    <div id="lift" hidden><button type="button" data-lift="1" aria-label="Go up">▲</button><button type="button" data-lift="-1" aria-label="Go down">▼</button></div>
+    <section id="card" class="card-box" role="dialog" aria-label="Lab information" hidden></section>
+    <div id="start"><div class="card-box still"><p>Preparing the lab…</p></div></div>
+  </main>
+  <noscript>This lab needs JavaScript.</noscript>
+  <script type="module" src="labs/lab.js"></script>
+</body>
+</html>

@@ -4,6 +4,9 @@ import { esc, fmtTime } from "../core/dom.js";
 import { getQuestionGraph } from "../core/graphs.js";
 import { prettyStatements } from "../core/mcq.js";
 import { renderGraph, destroyGraphs } from "../components/graph-view.js";
+import { getProgress } from "../core/progress.js";
+import { dailyTasks, streakOf, getGoal, oncePerDay } from "../core/daily.js";
+import { celebrate, feedback } from "../core/feedback.js";
 
 const letters = "ABCDE";
 
@@ -29,7 +32,24 @@ export default async function ({ arg } = {}) {
     r = { id: arg, ...a.data(), qs: d.data().qs };
   }
   window.__currentResult = r;
-  return { html: render(r), mount: wire };
+  const first = window.__justFinished === r.id;
+  window.__justFinished = null;
+  return { html: render(r), mount: (root) => { wire(root); if (first) afterTest(r); } };
+}
+
+// Celebrate a finished test once: the whole day if this test completed it, else a strong score.
+async function afterTest(r) {
+  const uid = window.__ctx.user.uid;
+  let plan = null, streak = 0;
+  try {
+    const p = await getProgress(uid);
+    plan = dailyTasks({ ...p, goal: getGoal(uid) });
+    streak = streakOf(p.attempts);
+  } catch { /* still show the score */ }
+  if (plan?.allDone && oncePerDay(uid, "tasks")) celebrate({ icon: "🏆", title: "Daily tasks complete", text: streak > 1 ? `That is ${streak} days in a row.` : "See you tomorrow for new ones." });
+  else if ([3, 7, 14, 30, 50, 100].includes(streak) && oncePerDay(uid, "streak")) celebrate({ icon: "🔥", title: `${streak}-day streak`, text: "You are building a strong habit." });
+  else if (r.total >= 5 && r.pct >= 80) celebrate({ icon: "🎉", title: `${r.pct}% correct`, text: "Great work on this test." });
+  else feedback("complete");
 }
 
 function verdict(p) {

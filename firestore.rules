@@ -128,6 +128,15 @@ service cloud.firestore {
       allow read, write: if isOwnerActive(uid);
     }
 
+    // ---------- Finished virtual labs ----------
+    match /users/{uid}/labs/{id} {
+      allow read: if isOwnerActive(uid);
+      allow delete: if isOwnerActive(uid);
+      allow create, update: if isOwnerActive(uid) &&
+        request.resource.data.best is number &&
+        request.resource.data.best >= 0 && request.resource.data.best <= 100;
+    }
+
     // ---------- Quiz attempt summaries (web) ----------
     match /attempts/{attemptId} {
       allow read: if isActive() &&
@@ -183,11 +192,20 @@ service cloud.firestore {
 
     // ---------- Leaderboard ----------
     // Public ranking data (name + score only). Any active student can read the
-    // board; each student may only write their own entry; staff can manage all.
+    // board. Each student may write only their own entry, and one save may add at
+    // most 5,000 points (500 correct answers), so scores cannot simply be typed in.
+    function scoreOk(before) {
+      let d = request.resource.data;
+      return d.points is number && d.points >= before && d.points <= before + 5000 &&
+        (!('weekPoints' in d) || (d.weekPoints is number && d.weekPoints >= 0 && d.weekPoints <= d.points)) &&
+        d.name is string && d.name.size() <= 80;
+    }
+
     match /leaderboard/{entryId} {
       allow read: if isActive();
-      allow create, update: if isActive() &&
-        (entryId == request.auth.uid || request.resource.data.uid == request.auth.uid);
+      allow create: if isActive() && entryId == request.auth.uid && scoreOk(0);
+      allow update: if isActive() && entryId == request.auth.uid &&
+        scoreOk(resource.data.get('points', 0));
       allow delete: if isStaff() || (isActive() && entryId == request.auth.uid);
     }
 
@@ -196,6 +214,13 @@ service cloud.firestore {
       allow read: if isActive();
       allow create, update: if isActive() && entryId == request.auth.uid;
       allow delete: if isStaff();
+    }
+
+    // ---------- Announcements ----------
+    // Messages to all students. Only an admin sends them; students read the sent ones.
+    match /announcements/{id} {
+      allow read: if isActive() && (resource.data.status == 'active' || isStaff());
+      allow write: if isAdmin();
     }
 
     // ---------- Imports ----------

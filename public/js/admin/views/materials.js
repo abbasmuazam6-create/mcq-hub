@@ -17,17 +17,21 @@ export default async function () {
 function render() {
   return `
     <div class="card"><h2>Study materials</h2>
-      <div class="grid4" id="matPk">${pickerHTML("chapter")}</div>
+      <div class="grid4" id="matPk">${pickerHTML("topic")}</div>
     </div>
     <div id="matHost"><div class="card center muted">Pick a chapter or topic to manage its materials.</div></div>`;
 }
 
 function wire(root) {
   mountPicker($("#matPk", root), {
-    stopAt: "chapter",
+    stopAt: "topic",
     persistKey: "matPick",
     onSelect: async ({ nodeId, level }) => {
-      if (!nodeId) return;
+      if (!nodeId || !["chapter", "topic"].includes(level)) {   // students only open chapters and topics
+        currentScope = null; dt = null;
+        $("#matHost").innerHTML = `<div class="card center muted">Pick a chapter or topic to manage its materials.</div>`;
+        return;
+      }
       currentScope = { scopeId: nodeId, scopeLevel: level };
       await loadTable(currentScope);
     },

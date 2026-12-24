@@ -4,10 +4,10 @@
 // Mutations still go direct to Firestore from admin views (they're rare).
 
 import {
-  db, doc, getDoc, getDocs, getDocsFromCache,
+  db, doc, getDoc, getDocs, getDocsFromCache, updateDoc,
   collection, query, where, orderBy, limit,
 } from "./firebase.js";
-import { keys, getCacheVersion, bumpCacheVersion } from "./cache.js";
+import { bumpCacheVersion } from "./cache.js";
 
 /* ================== in-memory state ================== */
 const mem = {
@@ -40,41 +40,80 @@ export function buildIndex(nodes) {
 }
 
 /* ================== syllabus ================== */
-// Students: active only. Admin: { all: true }.
-// On cold boot, one read of settings/app to check version, else cached copy wins.
+// Students: visible nodes only. Admin: { all: true }.
+// Each app start reads settings/app (1 read) and compares its syllabusVersion with the
+// saved copy, so a student who comes back always gets the latest chapters.
+const SYLLABUS_KEY = "syllabus_v2";
+
+// A node is visible only when every parent above it is visible too. Hiding a chapter
+// therefore hides its topics, its questions and everything below it.
+export function visibleNodes(nodes) {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const known = new Map();
+  const ok = (n, guard = 0) => {
+    if (known.has(n.id)) return known.get(n.id);
+    let v = n.active !== false;
+    if (v && n.parentId) {
+      const p = byId.get(n.parentId);
+      v = !!p && guard < 50 && ok(p, guard + 1);
+    }
+    known.set(n.id, v);
+    return v;
+  };
+  return nodes.filter((n) => ok(n));
+}
+
+async function serverSyllabusVersion() {
+  try {
+    const s = await getDoc(doc(db, "settings", "app"));
+    return s.exists() ? s.data().syllabusVersion || 0 : 0;
+  } catch { return null; }                       // offline: the saved copy is used
+}
+
 export async function getSyllabus({ all = false, force = false } = {}) {
   if (!force && mem.syllabus && !all) return mem.syllabus;
 
-  const ver = getCacheVersion();
-  const cachedRaw = localStorage.getItem(keys.syllabus(ver));
-  if (!force && cachedRaw) {
-    try {
-      const parsed = JSON.parse(cachedRaw);
-      const idx = buildIndex(parsed.nodes);
-      mem.syllabus = { ...parsed, idx };
-      if (!all) return mem.syllabus;
-    } catch { /* corrupt, fall through */ }
+  let ver = null;
+  if (!all) {
+    ver = await serverSyllabusVersion();
+    if (!force) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(SYLLABUS_KEY) || "null");
+        if (saved && (ver === null || saved.version === ver)) {
+          mem.syllabus = { nodes: saved.nodes, idx: buildIndex(saved.nodes), version: saved.version, loadedAt: Date.now() };
+          return mem.syllabus;
+        }
+      } catch { /* corrupt copy: load again */ }
+    }
   }
 
   const q = all
     ? collection(db, "nodes")
     : query(collection(db, "nodes"), where("active", "==", true));
   const snap = await getDocs(q);
-  const nodes = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort(byOrder);
-  const idx = buildIndex(nodes);
-  mem.syllabus = { nodes, idx, version: ver, loadedAt: Date.now() };
+  let nodes = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort(byOrder);
+  if (!all) nodes = visibleNodes(nodes);
+  mem.syllabus = { nodes, idx: buildIndex(nodes), version: ver ?? 0, loadedAt: Date.now() };
 
-  if (!all) {
-    try { localStorage.setItem(keys.syllabus(ver), JSON.stringify({ nodes, version: ver })); }
+  if (!all && ver !== null) {
+    try { localStorage.setItem(SYLLABUS_KEY, JSON.stringify({ nodes, version: ver })); }
     catch { /* quota — ignore */ }
   }
   return mem.syllabus;
 }
 
-// Invalidate memory + localStorage copy after an admin write.
+// After an admin write: drop local copies and tell every student's app to reload the syllabus.
 export function invalidateSyllabus() {
   mem.syllabus = null;
   bumpCacheVersion();
+  try { localStorage.removeItem(SYLLABUS_KEY); } catch { /* ignore */ }
+  return updateDoc(doc(db, "settings", "app"), { syllabusVersion: Date.now() })
+    .catch((e) => console.warn("[syllabus] version not updated:", e.code || e.message));
+}
+
+// False for questions under a hidden or deleted chapter.
+export function isNodeVisible(id) {
+  return !id || !mem.syllabus || mem.syllabus.idx.byId.has(id);
 }
 
 /* ================== node helpers ================== */
@@ -149,7 +188,7 @@ async function randomByPath(nodeIds, n = 20) {
     const more = await getDocs(query(col, ...base, where("rand", "<", r), orderBy("rand"), limit(n - docs.length)));
     docs = docs.concat(more.docs);
   }
-  return docs.map((d) => ({ id: d.id, ...d.data() }));
+  return docs.map((d) => ({ id: d.id, ...d.data() })).filter((q) => isNodeVisible(q.nodeId));
 }
 
 // ---- robust fallback: works even if imported questions lack `path` / `rand` ----

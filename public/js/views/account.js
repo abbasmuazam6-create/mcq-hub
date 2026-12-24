@@ -1,4 +1,5 @@
 // js/views/account.js — #/account : profile, password reset, sign out, delete account + data.
+import { getFeedback, setFeedback, feedback } from "../core/feedback.js";
 import {
   auth, db, collection, doc, getDocs, writeBatch, deleteDoc, updateDoc, query, where,
   sendPasswordResetEmail, reauthenticateWithCredential, EmailAuthProvider, deleteUser,
@@ -6,7 +7,7 @@ import {
 import { esc, toast } from "../core/dom.js";
 import { logout } from "../common.js";
 
-const SUBS = ["bookmarks", "wrong", "stats", "seen", "attempts", "custom_mcqs", "study_blocks"];
+const SUBS = ["bookmarks", "wrong", "stats", "seen", "attempts", "custom_mcqs", "study_blocks", "labs"];
 
 async function wipe(refs) {
   for (let i = 0; i < refs.length; i += 400) {
@@ -59,6 +60,12 @@ export default async function () {
       <button class="btn ghost" id="acReset" type="button">Send password reset email</button>
     </div>
 
+    <div class="card" id="acFb">
+      <h2 style="margin:0 0 .5rem;font-size:1.05rem">Sound, vibration and animation</h2>
+      ${[["sound", "Sound effects"], ["vibration", "Vibration on phones"], ["animation", "Celebration animations"]].map(([k, l]) => `
+        <label style="display:flex;align-items:center;gap:.6rem;min-height:40px"><input type="checkbox" data-fb="${k}" ${getFeedback()[k] ? "checked" : ""}> ${l}</label>`).join("")}
+    </div>
+
     <div class="card">
       <h3>Session</h3>
       <button class="btn ghost" id="acOut" type="button">Sign out</button>
@@ -80,6 +87,11 @@ export default async function () {
   return {
     html,
     mount(root) {
+      root.querySelector("#acFb").addEventListener("change", (e) => {
+        if (!e.target.dataset.fb) return;
+        setFeedback({ [e.target.dataset.fb]: e.target.checked });
+        feedback("correct");
+      });
       root.querySelector("#acName").addEventListener("submit", async (e) => {
         e.preventDefault();
         const name = new FormData(e.target).get("name").toString().trim();

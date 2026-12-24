@@ -37,6 +37,8 @@ function wire(root, node) {
   const skel = `<div class="sk sk-line"></div><div class="sk sk-line"></div>`;
   const empty = (e, t) => `<div class="st-empty"><div class="big">${e}</div>${t}</div>`;
   let mats = [], vids = [];
+  // the chapter's own items first, then the ones attached to its topics
+  const withTopics = async (load) => (await Promise.all([node, ...kidsOf(node.id)].map((n) => load(n.id)))).flat();
 
   async function draw() {
     if (tab === "practice") {
@@ -53,7 +55,7 @@ function wire(root, node) {
     body.innerHTML = skel;
     try {
       if (tab === "study") {
-        mats = await getMaterialsByNode(node.id);
+        mats = await withTopics(getMaterialsByNode);
         body.innerHTML = mats.length ? `<div class="bgrid">${mats.map((m, i) => {
           const ext = m.kind === "pdf" || m.kind === "link";
           const inner = `<span class="bcard-ic">${m.kind === "pdf" ? "📄" : m.kind === "link" ? "🔗" : "📝"}</span><span class="bcard-n">${esc(m.title || "Untitled")}</span><span class="bcard-m">${esc((m.kind || "notes").toUpperCase())}</span><span class="bcard-arrow">${ext ? "Open" : "Read"}</span>`;
@@ -61,7 +63,7 @@ function wire(root, node) {
           return ext ? `<a ${a} href="${esc(m.url || "#")}" target="_blank" rel="noopener">${inner}</a>` : `<button ${a} data-note="${i}">${inner}</button>`;
         }).join("")}</div>` : empty("📭", "No study materials yet.");
       } else {
-        vids = await getVideosByNode(node.id);
+        vids = await withTopics(getVideosByNode);
         body.innerHTML = vids.length ? `<div class="bgrid">${vids.map((v, i) => {
           const id = ytId(v.url || v.youtubeId || "") || (v.youtubeId && v.youtubeId.length === 11 ? v.youtubeId : "");
           return `<button class="bcard vcard" style="--i:${Math.min(i, 12)};--fg:#e11d48" data-vid="${i}">
