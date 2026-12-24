@@ -93,7 +93,8 @@ service cloud.firestore {
             .hasOnly(['name'])
         );
 
-      allow delete: if isAdmin();
+      // students may delete their own profile (account deletion); staff can too
+      allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
     }
 
     // ---------- Per-user data: web app ----------
@@ -134,7 +135,8 @@ service cloud.firestore {
       allow create: if isActive() &&
         request.resource.data.uid == request.auth.uid;
 
-      allow update, delete: if isStaff();
+      allow update: if isStaff();
+      allow delete: if isStaff() || (isActive() && resource.data.uid == request.auth.uid);
     }
 
     // ---------- Detailed quiz answers (web) ----------
@@ -145,7 +147,8 @@ service cloud.firestore {
       allow create: if isActive() &&
         request.resource.data.uid == request.auth.uid;
 
-      allow update, delete: if isStaff();
+      allow update: if isStaff();
+      allow delete: if isStaff() || (isActive() && resource.data.uid == request.auth.uid);
     }
 
     // ---------- Shared catalog (web + mobile) ----------
@@ -184,7 +187,7 @@ service cloud.firestore {
       allow read: if isActive();
       allow create, update: if isActive() &&
         (entryId == request.auth.uid || request.resource.data.uid == request.auth.uid);
-      allow delete: if isStaff();
+      allow delete: if isStaff() || (isActive() && entryId == request.auth.uid);
     }
 
     // Weekly / monthly boards stored as leaderboard/{period}/entries/{uid}

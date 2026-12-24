@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /app.html
+
+Sitemap: https://topper-hub-eb1f5.web.app/sitemap.xml
