@@ -28,19 +28,19 @@ Website: this repository. Android app: `mcqbankmobile` (on the computer: `mcq-hu
 
 Android code has not been compiled yet. Run `flutter analyze` and `flutter test` before using it.
 
-## Delivery 2, 24 December 2026
+## Delivery 2, 24 and 25 December 2026
 
 | What | Website | Android | Checked |
 | --- | --- | --- | --- |
-| 3D engine with joystick, touch, mouse and keyboard | Built | Opens the same page, next | Browser test |
-| Lab: inside the animal cell | Built | Next | Browser test, whole tour |
-| Lab: simple pendulum | Built | Next | Browser test, physics tests |
+| 3D engine with joystick, touch, mouse and keyboard | Built | Built, works offline | Browser test |
+| Lab: inside the animal cell | Built | Built | Browser test, whole tour |
+| Lab: simple pendulum | Built | Built | Browser test, physics tests |
 
-Not yet tried on a real phone.
+The app screens are not compiled yet, and the labs are not yet tried on a real phone.
 
 ## Next
 
-1. Virtual labs in the Android app, and Firebase notifications
+1. Firebase notifications in the Android app
 2. More labs, in the order of `docs/LABS.md`. This is the main priority
 3. Published packs: fast sync, no full question download, drafts closed to students
 4. Shared chapter library (common chapters plus board-specific content)

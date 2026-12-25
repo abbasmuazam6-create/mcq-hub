@@ -3,11 +3,11 @@ import { getLab } from "./catalog.js";
 import { World, webglWorks } from "./engine.js";
 import { LabUI, esc } from "./ui.js";
 import { getFeedback, setFeedback } from "../js/core/feedback.js";
-import { saveLabResult } from "../js/core/lab-results.js";
 
 const root = document.getElementById("lab"), $ = (s) => root.querySelector(s);
-const params = new URLSearchParams(location.search), lab = getLab(params.get("id"));
-const inApp = params.has("app");                   // opened inside the Android app
+const app = window.__LAB_APP || null;              // set by the Android app, which has its own copy of the labs
+const lab = getLab(app ? app.id : new URLSearchParams(location.search).get("id")), inApp = !!app;
+if (app) setFeedback({ sound: app.sound, vibration: app.vibration, animation: app.animation });
 
 function leave() {
   if (window.TopperLab) return window.TopperLab.postMessage(JSON.stringify({ type: "close" }));
@@ -48,7 +48,7 @@ async function open() {
   addEventListener("lab-finished", (e) => {
     const result = { id: lab.id, title: lab.title, score: e.detail.score };
     window.TopperLab?.postMessage(JSON.stringify({ type: "finished", ...result }));
-    if (!inApp) saveLabResult(result);
+    if (!inApp) import("../js/core/lab-results.js").then((m) => m.saveLabResult(result)).catch((e) => console.warn("[labs]", e));
   });
 }
 open();
